@@ -35,7 +35,7 @@ def _src(sid: str, domain: str, title: str, excerpt: str = "Body text", cred: fl
     )
 
 
-# --- Cases 01-10: Metric sanity & hygiene ---
+# --- Cases 01-10: Metric sanity ---
 METRIC_CASES = [
     ("c1", "Growth jumped 2500% in one day.", True),
     ("c2", "Percent change reached -15%.", True),
@@ -56,17 +56,17 @@ def test_cases_01_to_10_metric_sanity(cid: str, stmt: str, expect_warn: bool):
     assert (warn is not None) is expect_warn
 
 
-# --- Cases 11-20: Syndication & confidence math ---
+# --- Cases 11-20: Confidence scoring & contradiction penalty ---
 CONFIDENCE_CASES = [
     (["s1", "s2"], 0.9, 0.85, [], True),
-    (["s1"], 0.9, 0.85, [], False),
     (["s1", "s2"], 0.9, 0.85, ["s3"], False),
+    (["s1", "s2"], 0.9, 0.85, ["s3", "s4"], False),
     (["missing_id"], 0.9, 0.85, [], False),
-    (["s1", "s2"], 0.2, 0.2, [], False),
+    ([], 0.9, 0.9, [], False),
     (["s1", "s2", "s3"], 0.88, 0.86, [], True),
     (["s1", "s2"], 0.75, 0.75, ["s3", "s4"], False),
     (["s1", "s2"], 0.95, 0.90, [], True),
-    ([], 0.9, 0.9, [], False),
+    (["s1", "s2"], 0.80, 0.80, ["s3"], False),
     (["s1", "s2"], 0.66, 0.66, [], True),
 ]
 
@@ -156,7 +156,7 @@ def test_cases_31_to_40_extraction_and_grounding(topic: str, ctype: str):
     assert ratio >= 0.75
 
 
-# --- Cases 41-50: Language routing, hygiene & media/ffprobe artifact audit ---
+# --- Cases 41-50: Language routing, syndication clustering & media/ffprobe audit ---
 LANG_CASES = [
     ("India semiconductor fab 2026", "en"),
     ("భారతదేశ సెమీకండక్టర్ ఫ్యాబ్ 2026", "te"),
@@ -179,11 +179,13 @@ def test_cases_41_to_50_language_routing_and_hygiene(sample_text: str, expected_
     assert route.backend == "pyttsx3"
 
     dup_sources = apply_syndication_and_bot_hygiene([
-        _src("a", "wire.example", "Identical story title", excerpt="Same text"),
-        _src("b", "wire2.example", "Identical story title", excerpt="Same text"),
+        _src("a", "wire.example", "Identical story title", excerpt="Same text", bot=0.05),
+        _src("b", "wire2.example", "Identical story title", excerpt="Same text", bot=0.05),
     ])
     assert len(dup_sources) == 2
-    assert dup_sources[1].credibility_weight < dup_sources[0].credibility_weight
+    assert dup_sources[0].cluster_id is not None
+    assert dup_sources[0].cluster_id == dup_sources[1].cluster_id
+    assert dup_sources[1].bot_or_spam_risk > 0.05
 
 
 def test_generated_mp4_has_valid_streams_via_ffprobe(tmp_path: Path):
