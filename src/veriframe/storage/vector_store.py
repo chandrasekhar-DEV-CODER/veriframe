@@ -8,18 +8,21 @@ from veriframe.state.models import ClaimNode
 class VerifiedClaimVectorStore:
     """RAG index restricted strictly to VERIFIED claims above confidence threshold."""
 
-    def __init__(self, embedding_model: str = "all-MiniLM-L6-v2") -> None:
+    def __init__(
+        self, embedding_model: str = "all-MiniLM-L6-v2", use_local_encoder: bool = False
+    ) -> None:
         self.embedding_model_name = embedding_model
         self._encoder: Any = None
         self._records: list[dict[str, Any]] = []
         self._vectors: list[list[float]] = []
 
-        try:
-            from sentence_transformers import SentenceTransformer
+        if use_local_encoder:
+            try:
+                from sentence_transformers import SentenceTransformer
 
-            self._encoder = SentenceTransformer(embedding_model)
-        except Exception:
-            self._encoder = None
+                self._encoder = SentenceTransformer(embedding_model)
+            except Exception:
+                self._encoder = None
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
         if not texts:
@@ -28,7 +31,7 @@ class VerifiedClaimVectorStore:
             emb = self._encoder.encode(texts, normalize_embeddings=True)
             return [row.tolist() for row in emb]
 
-        # Deterministic hashed bag-of-tokens fallback when encoder isn't loaded
+        # Deterministic hashed bag-of-tokens fallback for instant local/test runs
         dim = 64
         out: list[list[float]] = []
         for text in texts:
