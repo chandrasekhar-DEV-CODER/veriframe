@@ -1,0 +1,61 @@
+{
+  "prompt": "Semiconductor Plant Expansion",
+  "sources": [
+    {
+      "source_id": "s1",
+      "url": "https://reuters.example/fab-launch",
+      "domain": "reuters.example",
+      "title": "Semiconductor plant expansion begins construction",
+      "excerpt": "A new semiconductor facility breaks ground this quarter and is projected to create 1200 jobs.",
+      "credibility_weight": 0.95,
+      "content_hash": "hash_s1_fab"
+    },
+    {
+      "source_id": "s2",
+      "url": "https://ap.example/chip-supply",
+      "domain": "ap.example",
+      "title": "Supply chain demand drives regional chip investment",
+      "excerpt": "Industry analysts note sustained compute and industrial demand pushed regional fab expansion.",
+      "credibility_weight": 0.9,
+      "content_hash": "hash_s2_supply"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "c1",
+      "statement": "A new semiconductor facility breaks ground this quarter with 1200 jobs.",
+      "claim_type": "FACT",
+      "horizon": "IMMEDIATE",
+      "entities": ["Semiconductor Facility"],
+      "supporting_source_ids": ["s1", "s2"]
+    },
+    {
+      "claim_id": "c2",
+      "statement": "Sustained compute and industrial demand drove the expansion.",
+      "claim_type": "CAUSE",
+      "horizon": "NEAR_TERM",
+      "entities": ["Supply Chain"],
+      "supporting_source_ids": ["s1", "s2"]
+    },
+    {
+      "claim_id": "c3",
+      "statement": "Local engineers, technicians, and component suppliers are directly affected.",
+      "claim_type": "AFFECTED_GROUP",
+      "horizon": "NEAR_TERM",
+      "entities": ["Local Workforce", "Component Suppliers"],
+      "supporting_source_ids": ["s1", "s2"],
+      "affected_groups": ["Local engineers", "Technicians", "Component suppliers"]
+    }
+  ],
+  "media_assets": [
+    {
+      "asset_id": "m1",
+      "uri": "https://media.example/fab-site.png",
+      "media_type": "IMAGE",
+      "relevance_score": 0.92,
+      "license_tier": "PERMISSIVE",
+      "linked_claim_ids": ["c1"],
+      "source_label": "Permissive archive"
+    }
+  ]
+}
