@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from veriframe.media.tts import synthesize_script_audio
 from veriframe.state.models import ScriptBeat, ScriptSpec
 
 
@@ -35,7 +36,6 @@ def render_beat_card(
     out_path: str,
     aspect_mode: str = "9:16",
 ) -> str:
-    """Renders a clean fallback Source/Data Card PNG for any beat."""
     w, h = (720, 1280) if aspect_mode == "9:16" else (1280, 720)
     img = Image.new("RGB", (w, h), color=(15, 23, 42))
     draw = ImageDraw.Draw(img)
@@ -48,6 +48,8 @@ def render_beat_card(
     wrapped = textwrap.wrap(beat.narration, width=52 if aspect_mode == "9:16" else 84)
     y = 220
     for line in wrapped:
+        if y > h - 160:
+            break
         draw.text((64, y), line, fill=(248, 250, 252), font=font_lg)
         y += 28
 
@@ -64,13 +66,14 @@ def render_video_from_cards(
     script: ScriptSpec,
     output_dir: str,
     aspect_mode: str = "9:16",
+    enable_tts: bool = True,
 ) -> tuple[str, str]:
-    """Renders 4 beat cards + .srt captions and stitches them into final.mp4 via FFmpeg."""
     out = Path(output_dir)
     cards_dir = out / "cards"
     cards_dir.mkdir(parents=True, exist_ok=True)
 
     srt_path = write_srt(script, str(out / "subtitles.srt"))
+    audio_path = synthesize_script_audio(script, output_dir) if enable_tts else None
     concat_lines: list[str] = []
 
     for idx, beat in enumerate(script.beats):
@@ -104,15 +107,21 @@ def render_video_from_cards(
         "0",
         "-i",
         str(concat_file),
+    ]
+    if audio_path:
+        cmd.extend(["-i", audio_path])
+
+    cmd.extend([
         "-vf",
         "fps=24,format=yuv420p",
         "-c:v",
         "libx264",
         "-preset",
         "ultrafast",
-        "-movflags",
-        "+faststart",
-        video_path,
-    ]
+    ])
+    if audio_path:
+        cmd.extend(["-c:a", "aac", "-shortest"])
+
+    cmd.extend(["-movflags", "+faststart", video_path])
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return video_path, srt_path
