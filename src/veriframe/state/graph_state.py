@@ -22,6 +22,8 @@ class VideoPipelineState(TypedDict):
     hitl_enabled: bool
     hitl_approved: bool
     replay_mode: bool
+    max_depth: int
+    expand_live: bool
 
     sub_queries: list[str]
     sources: Annotated[list[SourceDoc], operator.add]

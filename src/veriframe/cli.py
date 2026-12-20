@@ -18,6 +18,8 @@ def main() -> None:
     parser.add_argument("--fixture", type=str, default=None, help="Path to JSON fixture file")
     parser.add_argument("--replay", action="store_true", help="Use cached/fixture data without live network")
     parser.add_argument("--hitl", action="store_true", help="Mark HITL flag enabled in initial state")
+    parser.add_argument("--depth", type=int, default=0, help="Recursive verification depth (0-5)")
+    parser.add_argument("--live-expand", action="store_true", help="Allow live RSS fetching during recursive expansion")
     args = parser.parse_args()
 
     run_id = args.run_id or f"run_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
@@ -35,7 +37,6 @@ def main() -> None:
         media_assets = [MediaAsset(**m) for m in raw.get("media_assets", [])]
     else:
         sources = fetch_rss_sources(args.prompt, cache=cache)
-        # Seed baseline structured claims from top sources when running live RSS without external LLM
         top_ids = [s.source_id for s in sources[:2]]
         if top_ids:
             claims = [
@@ -77,6 +78,8 @@ def main() -> None:
             "hitl_enabled": args.hitl,
             "hitl_approved": not args.hitl,
             "replay_mode": args.replay,
+            "max_depth": max(0, min(5, args.depth)),
+            "expand_live": args.live_expand,
             "sub_queries": decompose_queries(args.prompt),
             "sources": sources,
             "claims": claims,

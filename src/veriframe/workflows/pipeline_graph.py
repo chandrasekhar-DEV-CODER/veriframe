@@ -6,6 +6,7 @@ from langgraph.graph import END, StateGraph
 
 from veriframe.agents.fact_verifier import verify_claims
 from veriframe.agents.grounding_auditor import audit_script_grounding, trim_ungrounded_citations
+from veriframe.agents.recursive_verifier import run_recursive_verification
 from veriframe.agents.script_agent import generate_4beat_script
 from veriframe.hygiene.bot_syndication_filter import apply_syndication_and_bot_hygiene
 from veriframe.media.priority_ranker import rank_media_assets
@@ -13,6 +14,7 @@ from veriframe.media.renderer import render_video_from_cards
 from veriframe.media.vision_filter import filter_and_dedup_media
 from veriframe.state.graph_state import VideoPipelineState
 from veriframe.state.models import PipelineError, RunManifest
+from veriframe.storage.cache_store import CacheStore
 from veriframe.storage.graph_store import NetworkXGraphStore
 from veriframe.storage.vector_store import VerifiedClaimVectorStore
 
@@ -23,19 +25,34 @@ def node_hygiene(state: VideoPipelineState) -> dict:
 
 
 def node_verify(state: VideoPipelineState) -> dict:
-    sources_by_id = {s.source_id: s for s in state.get("sources", [])}
-    scored, verified = verify_claims(
-        state.get("claims", []),
-        sources_by_id=sources_by_id,
-        min_confidence=0.65,
-        min_independent_sources=2,
-    )
+    sources = state.get("sources", [])
+    claims = state.get("claims", [])
+    max_depth = state.get("max_depth", 0)
+    expand_live = state.get("expand_live", False)
 
-    store = NetworkXGraphStore()
-    for src in sources_by_id.values():
-        store.upsert_source(src)
-    for clm in scored:
-        store.upsert_claim(clm)
+    if max_depth > 0:
+        cache = CacheStore(replay_mode=state.get("replay_mode", True) and not expand_live)
+        scored, all_sources, edges, store = run_recursive_verification(
+            root_claims=claims,
+            initial_sources=sources,
+            cache=cache,
+            max_depth=max_depth,
+            expand_live=expand_live,
+        )
+        verified = [c for c in scored if c.verification_status == "VERIFIED"]
+    else:
+        sources_by_id = {s.source_id: s for s in sources}
+        scored, verified = verify_claims(
+            claims,
+            sources_by_id=sources_by_id,
+            min_confidence=0.65,
+            min_independent_sources=2,
+        )
+        store = NetworkXGraphStore()
+        for src in sources_by_id.values():
+            store.upsert_source(src)
+        for clm in scored:
+            store.upsert_claim(clm)
 
     out_dir = Path(state["output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
