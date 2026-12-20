@@ -1,3 +1,4 @@
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -6,6 +7,19 @@ from veriframe.hygiene.bot_syndication_filter import apply_syndication_and_bot_h
 from veriframe.state.models import ClaimNode, SourceDoc
 from veriframe.storage.cache_store import CacheStore
 from veriframe.storage.graph_store import NetworkXGraphStore, compute_claim_confidence
+
+_STOP = {
+    "latest", "reporting", "on", "the", "a", "an", "and", "or", "in", "of",
+    "to", "for", "with", "coverage", "highlights", "ongoing", "developments",
+    "drivers", "around", "stakeholders", "audiences", "tracking", "should",
+    "monitor", "verified", "updates", "review",
+}
+
+
+def _extract_keywords(text: str, max_words: int = 4) -> str:
+    tokens = re.findall(r"[A-Za-z0-9]{3,}", text)
+    kept = [t for t in tokens if t.lower() not in _STOP]
+    return " ".join(kept[:max_words]) or " ".join(tokens[:max_words])
 
 
 @dataclass
@@ -18,17 +32,17 @@ class LayerEdge:
 
 
 def spawn_layer_queries(claim: ClaimNode, depth: int) -> list[str]:
-    """Generates focused follow-up queries based on the target layer depth."""
-    core = claim.statement[:80]
+    """Generates short, high-recall keyword queries per hierarchy layer (L1–L5)."""
+    base = _extract_keywords(" ".join(claim.entities) or claim.statement, max_words=4)
     if depth == 1:
-        return [f"{core} official confirmation independent report"]
+        return [f"{base} official confirmation"]
     if depth == 2:
-        return [f"{core} primary source government filing press release"]
+        return [f"{base} government policy"]
     if depth == 3:
-        return [f"{core} root cause history why happened"]
+        return [f"{base} cause supply chain"]
     if depth == 4:
-        return [f"{core} criticism contradiction opposing data"]
-    return [f"{core} who is affected impact risk"]
+        return [f"{base} delay criticism challenge"]
+    return [f"{base} jobs impact"]
 
 
 def propagate_weights_bottom_up(
@@ -39,10 +53,6 @@ def propagate_weights_bottom_up(
     contradiction_lambda: float = 1.25,
     max_iterations: int = 2,
 ) -> dict[str, float]:
-    """
-    Iteratively propagates weighted support and contradictions from lower layers
-    (L1–L5) back up to parent claims (L0).
-    """
     scores: dict[str, float] = {
         c.claim_id: compute_claim_confidence(
             c, sources_by_id, contradiction_lambda=contradiction_lambda
@@ -79,11 +89,6 @@ def run_recursive_verification(
     max_depth: int = 5,
     expand_live: bool = False,
 ) -> tuple[list[ClaimNode], list[SourceDoc], list[LayerEdge], NetworkXGraphStore]:
-    """
-    Builds a hierarchical weighted evidence graph:
-    - Top-Down: expands L0 claims down to max_depth (live RSS only if expand_live=True)
-    - Bottom-Up: propagates support & contradiction weights back up to L0
-    """
     cache = cache or CacheStore(replay_mode=not expand_live)
     all_sources = apply_syndication_and_bot_hygiene(list(initial_sources))
     sources_by_id = {s.source_id: s for s in all_sources}
@@ -96,7 +101,7 @@ def run_recursive_verification(
             break
 
         next_frontier: list[ClaimNode] = []
-        for parent in frontier[:2]:  # cap branching factor for local laptop speed
+        for parent in frontier[:2]:
             for q in spawn_layer_queries(parent, depth):
                 fetched = fetch_rss_sources(q, cache=cache, max_items_per_query=2)
                 if not fetched:
@@ -129,7 +134,6 @@ def run_recursive_verification(
                 )
         frontier = next_frontier
 
-    # Add cross-links if claims already reference each other in initial fixture/graph
     for c in all_claims:
         for cid in c.causes_claim_ids:
             edges.append(LayerEdge(parent_claim_id=cid, child_claim_id=c.claim_id, relation="CAUSES", depth=2, weight=0.8))
