@@ -12,7 +12,7 @@ _STOP = {
     "latest", "reporting", "on", "the", "a", "an", "and", "or", "in", "of",
     "to", "for", "with", "coverage", "highlights", "ongoing", "developments",
     "drivers", "around", "stakeholders", "audiences", "tracking", "should",
-    "monitor", "verified", "updates", "review",
+    "monitor", "verified", "updates", "review", "2025", "2026", "2027",
 }
 
 
@@ -20,6 +20,21 @@ def _extract_keywords(text: str, max_words: int = 4) -> str:
     tokens = re.findall(r"[A-Za-z0-9]{3,}", text)
     kept = [t for t in tokens if t.lower() not in _STOP]
     return " ".join(kept[:max_words]) or " ".join(tokens[:max_words])
+
+
+def _anchor_tokens(root_claims: list[ClaimNode]) -> set[str]:
+    text = " ".join(" ".join(c.entities) or c.statement for c in root_claims)
+    tokens = re.findall(r"[A-Za-z]{3,}", text.lower())
+    return {t for t in tokens if t not in _STOP}
+
+
+def _passes_drift_gate(title: str, anchors: set[str], min_overlap: int = 2) -> bool:
+    """Rejects off-topic child articles that drop too many root anchor keywords."""
+    if not anchors:
+        return True
+    words = set(re.findall(r"[A-Za-z]{3,}", title.lower()))
+    needed = min(min_overlap, len(anchors))
+    return len(words & anchors) >= needed
 
 
 @dataclass
@@ -32,7 +47,7 @@ class LayerEdge:
 
 
 def spawn_layer_queries(claim: ClaimNode, depth: int) -> list[str]:
-    """Generates short, high-recall keyword queries per hierarchy layer (L1–L5)."""
+    """Generates short, high-recall keyword queries anchored to the root topic."""
     base = _extract_keywords(" ".join(claim.entities) or claim.statement, max_words=4)
     if depth == 1:
         return [f"{base} official confirmation"]
@@ -49,13 +64,16 @@ def propagate_weights_bottom_up(
     claims: list[ClaimNode],
     sources_by_id: dict[str, SourceDoc],
     edges: list[LayerEdge],
-    hop_decay: float = 0.88,
+    hop_decay: float = 0.85,
     contradiction_lambda: float = 1.25,
     max_iterations: int = 2,
 ) -> dict[str, float]:
     scores: dict[str, float] = {
-        c.claim_id: compute_claim_confidence(
-            c, sources_by_id, contradiction_lambda=contradiction_lambda
+        c.claim_id: min(
+            0.92,
+            compute_claim_confidence(
+                c, sources_by_id, contradiction_lambda=contradiction_lambda
+            ),
         )
         for c in claims
     }
@@ -73,10 +91,10 @@ def propagate_weights_bottom_up(
                 child_score = scores.get(e.child_claim_id, 0.0)
                 decay = hop_decay ** max(e.depth, 1)
                 if e.relation in {"SUPPORTS", "CAUSES", "IMPACTS"}:
-                    delta += 0.15 * e.weight * child_score * decay
+                    delta += 0.12 * e.weight * child_score * decay
                 elif e.relation == "REFUTES":
-                    delta -= 0.30 * e.weight * child_score * decay
-            next_scores[parent_id] = max(0.0, min(1.0, round(base + delta, 4)))
+                    delta -= 0.28 * e.weight * child_score * decay
+            next_scores[parent_id] = max(0.0, min(0.95, round(base + delta, 4)))
         scores = next_scores
 
     return scores
@@ -94,6 +112,8 @@ def run_recursive_verification(
     sources_by_id = {s.source_id: s for s in all_sources}
     all_claims = list(root_claims)
     edges: list[LayerEdge] = []
+    anchors = _anchor_tokens(root_claims)
+    seen_titles = {c.statement.lower() for c in root_claims}
 
     frontier = list(root_claims)
     for depth in range(1, max_depth + 1):
@@ -103,22 +123,33 @@ def run_recursive_verification(
         next_frontier: list[ClaimNode] = []
         for parent in frontier[:2]:
             for q in spawn_layer_queries(parent, depth):
-                fetched = fetch_rss_sources(q, cache=cache, max_items_per_query=2)
+                fetched = fetch_rss_sources(q, cache=cache, max_items_per_query=4)
                 if not fetched:
                     continue
                 cleaned = apply_syndication_and_bot_hygiene(fetched)
-                for src in cleaned:
+                # Filter out drifted/off-topic and duplicate headlines
+                on_topic = [
+                    s for s in cleaned
+                    if _passes_drift_gate(s.title, anchors)
+                    and s.title.lower() not in seen_titles
+                ]
+                if not on_topic:
+                    continue
+
+                chosen = on_topic[0]
+                seen_titles.add(chosen.title.lower())
+                for src in on_topic[:2]:
                     sources_by_id[src.source_id] = src
 
                 child_id = f"{parent.claim_id}_L{depth}_{len(all_claims)}"
                 relation = "REFUTES" if depth == 4 else ("CAUSES" if depth == 3 else "SUPPORTS")
                 child = ClaimNode(
                     claim_id=child_id,
-                    statement=cleaned[0].title,
+                    statement=chosen.title,
                     claim_type="CAUSE" if depth == 3 else ("AFFECTED_GROUP" if depth >= 5 else "FACT"),
                     horizon="NEAR_TERM" if depth >= 3 else "IMMEDIATE",
                     entities=parent.entities,
-                    supporting_source_ids=[s.source_id for s in cleaned[:2]],
+                    supporting_source_ids=[s.source_id for s in on_topic[:2]],
                     contradicts_claim_ids=[parent.claim_id] if relation == "REFUTES" else [],
                 )
                 all_claims.append(child)
@@ -129,7 +160,7 @@ def run_recursive_verification(
                         child_claim_id=child_id,
                         relation=relation,
                         depth=depth,
-                        weight=cleaned[0].credibility_weight * (1.0 - cleaned[0].bot_or_spam_risk),
+                        weight=chosen.credibility_weight * (1.0 - chosen.bot_or_spam_risk),
                     )
                 )
         frontier = next_frontier

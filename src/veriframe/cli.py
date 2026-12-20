@@ -3,6 +3,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from veriframe.agents.claim_extractor import extract_claims_from_sources
 from veriframe.agents.research_agent import decompose_queries, fetch_rss_sources
 from veriframe.state.models import ClaimNode, MediaAsset, SourceDoc
 from veriframe.storage.cache_store import CacheStore
@@ -37,35 +38,7 @@ def main() -> None:
         media_assets = [MediaAsset(**m) for m in raw.get("media_assets", [])]
     else:
         sources = fetch_rss_sources(args.prompt, cache=cache)
-        top_ids = [s.source_id for s in sources[:2]]
-        if top_ids:
-            claims = [
-                ClaimNode(
-                    claim_id="c_live_1",
-                    statement=f"Latest reporting on {args.prompt}: {sources[0].title}.",
-                    claim_type="FACT",
-                    horizon="IMMEDIATE",
-                    entities=[args.prompt],
-                    supporting_source_ids=top_ids,
-                ),
-                ClaimNode(
-                    claim_id="c_live_2",
-                    statement=f"Coverage highlights ongoing developments and drivers around {args.prompt}.",
-                    claim_type="CAUSE",
-                    horizon="NEAR_TERM",
-                    entities=[args.prompt],
-                    supporting_source_ids=top_ids,
-                ),
-                ClaimNode(
-                    claim_id="c_live_3",
-                    statement=f"Stakeholders and audiences tracking {args.prompt} should monitor verified updates.",
-                    claim_type="AFFECTED_GROUP",
-                    horizon="NEAR_TERM",
-                    entities=[args.prompt],
-                    supporting_source_ids=top_ids,
-                    affected_groups=["General public", "Sector observers"],
-                ),
-            ]
+        claims = extract_claims_from_sources(args.prompt, sources)
 
     app = build_pipeline_graph()
     result = app.invoke(
