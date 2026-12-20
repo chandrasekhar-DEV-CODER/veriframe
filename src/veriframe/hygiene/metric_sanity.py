@@ -2,7 +2,7 @@ import re
 from veriframe.state.models import ClaimNode
 
 _NUMBER_UNIT_RE = re.compile(
-    r"(\$?\d+(?:,\d{3})*(?:\.\d+)?)\s*(%|percent|million|billion|trillion|m|b|k|gw|mw|km|miles)?",
+    r"(?<![A-Za-z])(-?\$?\d+(?:,\d{3})*(?:\.\d+)?)\s*(%|percent|million|billion|trillion|m|b|k|gw|mw|km|miles)?",
     re.IGNORECASE,
 )
 
