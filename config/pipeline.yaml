@@ -1,0 +1,37 @@
+pipeline:
+  target_duration_sec: 60
+  default_aspect_mode: "9:16"
+  max_script_retries: 2
+  min_claim_confidence: 0.65
+  min_independent_sources: 2
+  contradiction_penalty_lambda: 1.25
+
+beats:
+  HOOK:
+    window: "0-10s"
+    target_sec: 10
+    target_words: "20-25"
+  WHAT_HAPPENED:
+    window: "10-25s"
+    target_sec: 15
+    target_words: "35-40"
+  CAUSES_AND_TRAJECTORY:
+    window: "25-45s"
+    target_sec: 20
+    target_words: "45-55"
+  AFFECTED_AND_AWARENESS:
+    window: "45-60s"
+    target_sec: 15
+    target_words: "35-40"
+
+models:
+  backend: "ollama"            # ollama | airllm | api
+  fast_model: "llama3.2:3b"
+  smart_model: "qwen2.5:7b"
+  enable_airllm_fallback: false
+  sequential_local_leaves: true
+
+media:
+  min_blur_score: 80.0
+  allow_generative_video: false
+  fallback_to_source_cards: true
