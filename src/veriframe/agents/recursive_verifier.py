@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from veriframe.agents.research_agent import fetch_rss_sources
 from veriframe.hygiene.bot_syndication_filter import apply_syndication_and_bot_hygiene
+from veriframe.hygiene.metric_sanity import extract_numbers_and_units
 from veriframe.state.models import ClaimNode, SourceDoc
 from veriframe.storage.cache_store import CacheStore
 from veriframe.storage.graph_store import NetworkXGraphStore, compute_claim_confidence
@@ -13,6 +14,14 @@ _STOP = {
     "to", "for", "with", "coverage", "highlights", "ongoing", "developments",
     "drivers", "around", "stakeholders", "audiences", "tracking", "should",
     "monitor", "verified", "updates", "review", "2025", "2026", "2027",
+}
+
+_REFUTE_MARKERS = {
+    "delay", "delayed", "delays", "cancel", "cancelled", "canceled", "halt",
+    "halted", "fail", "failed", "fails", "dispute", "disputed", "deny",
+    "denied", "denies", "reject", "rejected", "miss", "missed", "slump",
+    "drop", "dropped", "shortfall", "scrapped", "postponed", "opposition",
+    "criticism", "critics", "contrary", "contradict", "debunk", "false",
 }
 
 
@@ -37,6 +46,33 @@ def _passes_drift_gate(title: str, anchors: set[str], min_overlap: int = 2) -> b
     return len(words & anchors) >= needed
 
 
+def classify_edge_relation(parent_text: str, child_text: str, depth: int) -> str:
+    """
+    Classifies parent->child relation by actual text cues instead of hardcoding depth == 4:
+    - REFUTES: child contains explicit contradiction/delay/failure cues or conflicting number+unit
+    - CAUSES: layer 3 causal expansion without contradiction cues
+    - IMPACTS: layer 5+ downstream impact expansion without contradiction cues
+    - SUPPORTS: default corroborating link
+    """
+    child_tokens = set(re.findall(r"[A-Za-z]{3,}", child_text.lower()))
+    if child_tokens & _REFUTE_MARKERS:
+        return "REFUTES"
+
+    p_nums = {unit: val for val, unit in extract_numbers_and_units(parent_text) if unit}
+    c_nums = {unit: val for val, unit in extract_numbers_and_units(child_text) if unit}
+    for unit, p_val in p_nums.items():
+        if unit in c_nums and p_val > 0:
+            ratio = abs(c_nums[unit] - p_val) / p_val
+            if ratio >= 0.5:
+                return "REFUTES"
+
+    if depth == 3:
+        return "CAUSES"
+    if depth >= 5:
+        return "IMPACTS"
+    return "SUPPORTS"
+
+
 @dataclass
 class LayerEdge:
     parent_claim_id: str
@@ -47,7 +83,6 @@ class LayerEdge:
 
 
 def spawn_layer_queries(claim: ClaimNode, depth: int) -> list[str]:
-    """Generates short, high-recall keyword queries anchored to the root topic."""
     base = _extract_keywords(" ".join(claim.entities) or claim.statement, max_words=4)
     if depth == 1:
         return [f"{base} official confirmation"]
@@ -127,7 +162,6 @@ def run_recursive_verification(
                 if not fetched:
                     continue
                 cleaned = apply_syndication_and_bot_hygiene(fetched)
-                # Filter out drifted/off-topic and duplicate headlines
                 on_topic = [
                     s for s in cleaned
                     if _passes_drift_gate(s.title, anchors)
@@ -142,7 +176,7 @@ def run_recursive_verification(
                     sources_by_id[src.source_id] = src
 
                 child_id = f"{parent.claim_id}_L{depth}_{len(all_claims)}"
-                relation = "REFUTES" if depth == 4 else ("CAUSES" if depth == 3 else "SUPPORTS")
+                relation = classify_edge_relation(parent.statement, chosen.title, depth=depth)
                 child = ClaimNode(
                     claim_id=child_id,
                     statement=chosen.title,
