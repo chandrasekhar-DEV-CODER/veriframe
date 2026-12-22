@@ -31,6 +31,10 @@ _TRUSTED_DOMAINS = {
 }
 
 
+def _content_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def _make_source_id(url: str, title: str) -> str:
     digest = hashlib.sha1(f"{url}|{title}".encode("utf-8")).hexdigest()[:10]
     return f"src_{digest}"
@@ -72,6 +76,7 @@ def _parse_rss_xml(xml_text: str, limit: int = 8) -> list[SourceDoc]:
                 domain=domain,
                 title=title,
                 excerpt=desc or title,
+                content_hash=_content_hash(f'{title}|{desc or title}'),
                 credibility_weight=_credibility_for_domain(domain),
             )
         )
@@ -114,6 +119,7 @@ def fetch_youtube_channel_rss(channel_id: str, limit: int = 5) -> list[SourceDoc
                         domain="youtube.com",
                         title=title,
                         excerpt=desc[:500] or title,
+                        content_hash=_content_hash(f'{title}|{desc[:500] or title}'),
                         credibility_weight=0.58,
                     )
                 )
@@ -130,6 +136,7 @@ def build_seed_source(seed_text: str, seed_url: str = "manual://social-seed") ->
         domain=domain,
         title=seed_text[:160].strip(),
         excerpt=seed_text.strip(),
+        content_hash=_content_hash(seed_text.strip()),
         credibility_weight=0.35,
     )
 
