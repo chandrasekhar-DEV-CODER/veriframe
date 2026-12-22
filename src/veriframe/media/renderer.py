@@ -1,10 +1,43 @@
 import random
 import subprocess
+import textwrap
 from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
 
 from veriframe.media.fetcher import acquire_beat_media
 from veriframe.media.tts import synthesize_script_audio
 from veriframe.state.models import ScriptSpec
+
+_BEAT_THEMES = {
+    "HOOK": ((12, 22, 44), (24, 52, 92), (56, 189, 248), "BREAKING BRIEF"),
+    "WHAT_HAPPENED": ((18, 24, 38), (30, 48, 72), (52, 211, 153), "WHAT HAPPENED"),
+    "CAUSES_AND_TRAJECTORY": ((28, 20, 42), (56, 32, 82), (192, 132, 252), "CAUSES & TRAJECTORY"),
+    "AFFECTED_AND_AWARENESS": ((34, 22, 24), (72, 34, 38), (251, 146, 60), "IMPACT & TAKEAWAY"),
+}
+
+
+def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    candidates = (
+        [
+            "C:/Windows/Fonts/segoeuib.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "C:/Windows/Fonts/calibrib.ttf",
+        ]
+        if bold
+        else [
+            "C:/Windows/Fonts/segoeui.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "C:/Windows/Fonts/calibri.ttf",
+        ]
+    )
+    for path in candidates:
+        if Path(path).exists():
+            try:
+                return ImageFont.truetype(path, size=size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
 
 
 def _fmt_srt_time(seconds: float) -> str:
@@ -40,23 +73,104 @@ def _find_bgm_track(bgm_dir: str = "assets/bgm") -> Path | None:
     return tracks[0] if tracks else None
 
 
+def _render_editorial_card_png(
+    beat_id: str,
+    topic: str,
+    text: str,
+    beat_index: int,
+    total_beats: int,
+    out_png: Path,
+    w: int,
+    h: int,
+) -> Path:
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    c_top, c_bot, accent, label = _BEAT_THEMES.get(
+        beat_id, ((15, 23, 42), (30, 41, 59), (56, 189, 248), beat_id.replace("_", " "))
+    )
+
+    img = Image.new("RGB", (w, h), c_top)
+    draw = ImageDraw.Draw(img)
+
+    for y in range(h):
+        t = y / max(1, h - 1)
+        r = int(c_top[0] + (c_bot[0] - c_top[0]) * t)
+        g = int(c_top[1] + (c_bot[1] - c_top[1]) * t)
+        b = int(c_top[2] + (c_bot[2] - c_top[2]) * t)
+        draw.line([(0, y), (w, y)], fill=(r, g, b))
+
+    step = 90
+    grid_color = (min(255, c_bot[0] + 18), min(255, c_bot[1] + 18), min(255, c_bot[2] + 22))
+    for x in range(0, w, step):
+        draw.line([(x, 0), (x, h)], fill=grid_color, width=1)
+    for y in range(0, h, step):
+        draw.line([(0, y), (w, y)], fill=grid_color, width=1)
+
+    pad_x = int(w * 0.08)
+    top_y = int(h * 0.14)
+
+    draw.rectangle([0, 0, w, 14], fill=accent)
+
+    badge_font = _load_font(int(w * 0.032), bold=True)
+    topic_font = _load_font(int(w * 0.036), bold=True)
+    body_font = _load_font(int(w * 0.056), bold=True)
+    meta_font = _load_font(int(w * 0.028), bold=False)
+
+    bbox = draw.textbbox((0, 0), label, font=badge_font)
+    bw, bh = bbox[2] - bbox[0] + 44, bbox[3] - bbox[1] + 24
+    draw.rounded_rectangle([pad_x, top_y, pad_x + bw, top_y + bh], radius=12, fill=accent)
+    draw.text((pad_x + 22, top_y + 9), label, font=badge_font, fill=(10, 14, 24))
+
+    topic_y = top_y + bh + 44
+    topic_wrapped = textwrap.fill(topic.upper(), width=26)
+    draw.text((pad_x, topic_y), topic_wrapped, font=topic_font, fill=(180, 198, 224))
+
+    panel_top = int(h * 0.34)
+    panel_bot = int(h * 0.74)
+    draw.rounded_rectangle(
+        [pad_x - 16, panel_top, w - pad_x + 16, panel_bot],
+        radius=24,
+        fill=(10, 15, 28),
+        outline=accent,
+        width=4,
+    )
+
+    body_lines = textwrap.wrap(text.strip(), width=24)[:8]
+    line_y = panel_top + 64
+    line_gap = int(w * 0.078)
+    for line in body_lines:
+        draw.text((pad_x + 24, line_y), line, font=body_font, fill=(244, 247, 252))
+        line_y += line_gap
+
+    prog_y = int(h * 0.84)
+    prog_w = w - 2 * pad_x
+    draw.rounded_rectangle([pad_x, prog_y, pad_x + prog_w, prog_y + 12], radius=6, fill=(45, 58, 80))
+    fill_w = int(prog_w * ((beat_index + 1) / max(1, total_beats)))
+    draw.rounded_rectangle([pad_x, prog_y, pad_x + fill_w, prog_y + 12], radius=6, fill=accent)
+
+    footer_text = f"VERIFRAME BRIEFING  |  PART {beat_index + 1} OF {total_beats}"
+    draw.text((pad_x, prog_y + 34), footer_text, font=meta_font, fill=(165, 180, 204))
+
+    img.save(out_png, format="PNG")
+    return out_png
+
+
 def _ken_burns_filter(w: int, h: int, duration_sec: float, cut_idx: int) -> str:
     frames = max(24, int(round(duration_sec * 24)))
     mode = cut_idx % 4
     if mode == 0:
-        zx = "min(zoom+0.0012,1.18)"
+        zx = "min(zoom+0.0009,1.12)"
         x = "iw/2-(iw/zoom/2)"
         y = "ih/2-(ih/zoom/2)"
     elif mode == 1:
-        zx = "if(eq(on,1),1.18,max(zoom-0.0012,1.0))"
+        zx = "if(eq(on,1),1.12,max(zoom-0.0009,1.0))"
         x = "iw/2-(iw/zoom/2)"
         y = "ih/2-(ih/zoom/2)"
     elif mode == 2:
-        zx = "1.14"
+        zx = "1.08"
         x = f"(iw-iw/zoom)*on/{frames}"
         y = "ih/2-(ih/zoom/2)"
     else:
-        zx = "1.14"
+        zx = "1.08"
         x = f"(iw-iw/zoom)*(1-on/{frames})"
         y = "ih/2-(ih/zoom/2)"
 
@@ -106,49 +220,6 @@ def _render_clip_segment(
         return out_seg.exists() and out_seg.stat().st_size > 0
     except Exception:
         return False
-
-
-def _render_motion_fallback_segment(
-    duration_sec: float,
-    out_seg: Path,
-    w: int,
-    h: int,
-    cut_idx: int,
-) -> None:
-    out_seg.parent.mkdir(parents=True, exist_ok=True)
-    palette = [
-        ("0x0f172a", "0x1e293b"),
-        ("0x111827", "0x1f2937"),
-        ("0x0c192c", "0x16324f"),
-        ("0x18181b", "0x27272a"),
-    ]
-    c1, _ = palette[cut_idx % len(palette)]
-    expr = (
-        f"geq=r='lerp(red(X,Y),min(255,red(X,Y)+18),0.5*sin(2*PI*T/{max(2.0, duration_sec)}))':"
-        f"g='lerp(green(X,Y),min(255,green(X,Y)+18),0.5*sin(2*PI*T/{max(2.0, duration_sec)}))':"
-        f"b='lerp(blue(X,Y),min(255,blue(X,Y)+24),0.5*sin(2*PI*T/{max(2.0, duration_sec)}))'"
-    )
-    cmd = [
-        "ffmpeg", "-y", "-f", "lavfi", "-i", f"color=c={c1}:s={w}x{h}:r=24:d={duration_sec}",
-        "-vf", f"{expr},format=yuv420p",
-        "-c:v", "libx264", "-preset", "ultrafast",
-        out_seg.resolve().as_posix(),
-    ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def _build_cut_plan(script: ScriptSpec, cut_sec: float = 4.0) -> list[tuple[int, str, float]]:
-    cuts: list[tuple[int, str, float]] = []
-    cut_idx = 0
-    for beat in script.beats:
-        remaining = float(beat.duration_sec)
-        while remaining > 0.25:
-            seg_dur = round(min(cut_sec, remaining), 2)
-            if seg_dur >= 0.5:
-                cuts.append((cut_idx, beat.visual_query, seg_dur))
-                cut_idx += 1
-            remaining = round(remaining - seg_dur, 2)
-    return cuts
 
 
 def _mux_audio_and_bgm(
@@ -215,7 +286,9 @@ def render_video_from_cards(
 ) -> tuple[str, str | None]:
     out = Path(output_dir)
     segs_dir = out / "segments"
+    cards_dir = out / "cards"
     segs_dir.mkdir(parents=True, exist_ok=True)
+    cards_dir.mkdir(parents=True, exist_ok=True)
 
     w, h = (1080, 1920) if aspect_mode == "9:16" else (1920, 1080)
     srt_path: str | None = None
@@ -225,19 +298,29 @@ def render_video_from_cards(
     voice_path = synthesize_script_audio(script, output_dir) if enable_tts else None
     bgm_path = _find_bgm_track()
 
-    cuts = _build_cut_plan(script, cut_sec=4.0)
     random.seed(42)
     concat_lines: list[str] = []
+    total_beats = max(1, len(script.beats))
 
-    for cut_idx, query, seg_dur in cuts:
-        seg_file = segs_dir / f"cut_{cut_idx:03d}.mp4"
-        media = acquire_beat_media(query=query, beat_index=cut_idx, aspect_mode=aspect_mode)
+    for beat_idx, beat in enumerate(script.beats):
+        seg_file = segs_dir / f"beat_{beat_idx:02d}.mp4"
+        media = acquire_beat_media(query=beat.visual_query, beat_index=beat_idx, aspect_mode=aspect_mode)
         ok = False
         if media is not None:
             m_type, m_path = media
-            ok = _render_clip_segment(m_type, m_path, seg_dur, seg_file, w, h, cut_idx)
+            ok = _render_clip_segment(m_type, m_path, beat.duration_sec, seg_file, w, h, beat_idx)
         if not ok:
-            _render_motion_fallback_segment(seg_dur, seg_file, w, h, cut_idx)
+            card_png = _render_editorial_card_png(
+                beat_id=beat.beat_id,
+                topic=script.topic,
+                text=beat.narration,
+                beat_index=beat_idx,
+                total_beats=total_beats,
+                out_png=cards_dir / f"card_{beat_idx:02d}.png",
+                w=w,
+                h=h,
+            )
+            _render_clip_segment("image", card_png, beat.duration_sec, seg_file, w, h, beat_idx)
         concat_lines.append(f"file '{seg_file.resolve().as_posix()}'")
 
     concat_file = out / "concat_segments.txt"
@@ -256,7 +339,7 @@ def render_video_from_cards(
     )
 
     final_mp4 = out / "final.mp4"
-    total_dur = max(1.0, sum(dur for _, _, dur in cuts))
+    total_dur = max(1.0, sum(float(b.duration_sec) for b in script.beats))
     _mux_audio_and_bgm(video_only, voice_path, bgm_path, final_mp4, total_dur)
 
     if video_only.exists():
