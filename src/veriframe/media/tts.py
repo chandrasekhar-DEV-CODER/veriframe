@@ -1,166 +1,128 @@
+import asyncio
+import logging
 import os
-import re
-from dataclasses import dataclass
+import subprocess
+import tempfile
+import wave
 from pathlib import Path
+
+import edge_tts
+import pyttsx3
 
 from veriframe.state.models import ScriptSpec
 
+logger = logging.getLogger(__name__)
 
-@dataclass(frozen=True)
-class TTSRoute:
-    backend: str       # vibevoice | edge_tts | pyttsx3 | none
-    language: str      # en | te | hi | other
-    device: str        # cuda | cpu
-    reason: str
-
-
-def detect_language(text: str) -> str:
-    """Lightweight Unicode script detector for routing TTS safely."""
-    if re.search(r"[\u0C00-\u0C7F]", text):
-        return "te"  # Telugu
-    if re.search(r"[\u0900-\u097F]", text):
-        return "hi"  # Devanagari / Hindi
-    return "en"
+_EDGE_VOICES = {
+    "en": "en-IN-NeerjaNeural",
+    "hi": "hi-IN-SwaraNeural",
+    "te": "te-IN-ShrutiNeural",
+}
 
 
-def detect_compute_device() -> tuple[str, float]:
-    """Returns ('cuda', vram_gb) if a CUDA GPU is available, else ('cpu', 0.0)."""
+def detect_device() -> str:
     try:
         import torch
 
         if torch.cuda.is_available():
-            props = torch.cuda.get_device_properties(0)
-            vram_gb = round(props.total_memory / (1024 ** 3), 2)
-            return "cuda", vram_gb
+            return "cuda"
     except Exception:
         pass
-    return "cpu", 0.0
+    return "cpu"
 
 
-def _module_available(name: str) -> bool:
-    try:
-        __import__(name)
-        return True
-    except Exception:
-        return False
+def _select_edge_voice(lang: str) -> str:
+    override = os.getenv("VERIFRAME_EDGE_VOICE", "").strip()
+    if override:
+        return override
+    key = (lang or "en").lower().split("-")[0]
+    return _EDGE_VOICES.get(key, "en-US-AndrewNeural")
 
 
-def select_tts_route(text: str, forced_backend: str | None = None) -> TTSRoute:
-    """
-    Automatically selects the best TTS backend based on:
-    - Prompt/script language (e.g. English vs Telugu/Hindi)
-    - Available compute device (CUDA GPU vs CPU)
-    - Installed local packages
-    """
-    lang = detect_language(text)
-    device, vram_gb = detect_compute_device()
-    backend_pref = (forced_backend or os.getenv("TTS_BACKEND", "auto")).lower()
-
-    if backend_pref != "auto":
-        if backend_pref == "vibevoice" and lang != "en":
-            return TTSRoute("edge_tts" if _module_available("edge_tts") else "pyttsx3", lang, device,
-                            f"VibeVoice-Realtime-0.5B is English-only; falling back for '{lang}'.")
-        return TTSRoute(backend_pref, lang, device, f"Explicitly forced via TTS_BACKEND={backend_pref}.")
-
-    # Auto mode: English + CUDA GPU (>= 4 GB VRAM) + vibevoice installed -> VibeVoice
-    if lang == "en" and device == "cuda" and vram_gb >= 4.0 and _module_available("vibevoice"):
-        return TTSRoute("vibevoice", lang, device, f"CUDA GPU ({vram_gb} GB) + English detected.")
-
-    # Auto mode: Non-English (Telugu/Hindi) -> prefer edge_tts for natural script pronunciation
-    if lang != "en" and _module_available("edge_tts"):
-        return TTSRoute("edge_tts", lang, device, f"Non-English script '{lang}' detected; using multilingual edge-tts.")
-
-    # Auto mode: Offline CPU default (HP 15s Ryzen 5 / Vega 8)
-    if _module_available("pyttsx3"):
-        return TTSRoute("pyttsx3", lang, device, f"CPU-only/offline fallback ({device}, lang={lang}).")
-
-    if _module_available("edge_tts"):
-        return TTSRoute("edge_tts", lang, device, f"pyttsx3 unavailable; using edge-tts ({lang}).")
-
-    return TTSRoute("none", lang, device, "No TTS backend installed; rendering silent video.")
+async def _synth_edge_to_mp3(text: str, voice: str, out_mp3: Path, rate: str = "+0%", pitch: str = "+0Hz") -> bool:
+    communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
+    await communicate.save(str(out_mp3))
+    return out_mp3.exists() and out_mp3.stat().st_size > 0
 
 
-def _synth_pyttsx3(text: str, wav_path: Path) -> bool:
-    try:
-        import pyttsx3
-
-        engine = pyttsx3.init()
-        engine.setProperty("rate", 165)
-        engine.save_to_file(text, str(wav_path))
-        engine.runAndWait()
-        return wav_path.exists() and wav_path.stat().st_size > 0
-    except Exception:
-        return False
+def _convert_audio_to_wav(src_audio: Path, dst_wav: Path) -> bool:
+    cmd = [
+        "ffmpeg", "-y", "-i", src_audio.resolve().as_posix(),
+        "-ar", "22050", "-ac", "1", "-c:a", "pcm_s16le",
+        dst_wav.resolve().as_posix(),
+    ]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return dst_wav.exists() and dst_wav.stat().st_size > 44
 
 
-def _synth_edge_tts(text: str, out_path: Path, lang: str) -> bool:
-    voice_map = {
-        "en": "en-IN-NeerjaNeural",
-        "te": "te-IN-ShrutiNeural",
-        "hi": "hi-IN-SwaraNeural",
-    }
-    voice = voice_map.get(lang, "en-IN-NeerjaNeural")
-    try:
-        import asyncio
-        import edge_tts
-
-        async def _run() -> None:
-            communicate = edge_tts.Communicate(text, voice)
-            await communicate.save(str(out_path))
-
-        asyncio.run(_run())
-        return out_path.exists() and out_path.stat().st_size > 0
-    except Exception:
-        return False
+def _synth_pyttsx3_wav(text: str, out_wav: Path, rate: int = 165) -> bool:
+    engine = pyttsx3.init()
+    engine.setProperty("rate", rate)
+    engine.save_to_file(text, str(out_wav))
+    engine.runAndWait()
+    return out_wav.exists() and out_wav.stat().st_size > 44
 
 
-def _synth_vibevoice(text: str, wav_path: Path) -> bool:
-    """
-    Hook for Microsoft VibeVoice on CUDA GPUs (e.g., Google Colab T4).
-    Expects optional `vibevoice` package installed in the GPU runtime.
-    """
-    try:
-        import vibevoice  # type: ignore  # noqa: F401
+def _concat_wavs(wav_paths: list[Path], out_wav: Path) -> str:
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    valid = [p for p in wav_paths if p.exists() and p.stat().st_size > 44]
+    if not valid:
+        with wave.open(str(out_wav), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(22050)
+            wf.writeframes(b"\x00\x00" * 22050)
+        return str(out_wav)
 
-        # Runtime hook: invoke your Colab/GPU VibeVoice inference wrapper here
-        return False
-    except Exception:
-        return False
+    with wave.open(str(valid[0]), "rb") as first:
+        params = first.getparams()
+        frames = [first.readframes(first.getnframes())]
+
+    for p in valid[1:]:
+        with wave.open(str(p), "rb") as cur:
+            if cur.getparams()[:3] == params[:3]:
+                frames.append(cur.readframes(cur.getnframes()))
+
+    with wave.open(str(out_wav), "wb") as out:
+        out.setparams(params)
+        for chunk in frames:
+            out.writeframes(chunk)
+
+    return str(out_wav)
 
 
-def synthesize_script_audio(script: ScriptSpec, output_dir: str) -> str | None:
-    if not script.beats:
-        return None
+def synthesize_script_audio(script: ScriptSpec, output_dir: str, lang: str = "en") -> str:
+    out_dir_path = Path(output_dir)
+    out_dir_path.mkdir(parents=True, exist_ok=True)
+    final_wav = out_dir_path / "narration.wav"
 
-    full_text = " ".join(b.narration.strip() for b in script.beats if b.narration.strip())
-    if not full_text:
-        return None
+    device = detect_device()
+    voice = _select_edge_voice(lang)
+    beat_wavs: list[Path] = []
+    used_backend = "edge-tts"
 
-    out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    route = select_tts_route(full_text)
-    print(f"[TTS] backend={route.backend} | lang={route.language} | device={route.device} | {route.reason}")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        for idx, beat in enumerate(script.beats):
+            line = (beat.narration or "").strip()
+            if not line:
+                continue
+            seg_wav = tmp_dir / f"beat_{idx:02d}.wav"
+            seg_mp3 = tmp_dir / f"beat_{idx:02d}.mp3"
 
-    if route.backend == "vibevoice":
-        wav_path = out / "narration.wav"
-        if _synth_vibevoice(full_text, wav_path):
-            return str(wav_path)
-        # Fallback if hook not configured yet
-        if _synth_pyttsx3(full_text, wav_path):
-            return str(wav_path)
+            try:
+                ok_mp3 = asyncio.run(_synth_edge_to_mp3(line, voice=voice, out_mp3=seg_mp3))
+                if ok_mp3 and _convert_audio_to_wav(seg_mp3, seg_wav):
+                    beat_wavs.append(seg_wav)
+                    continue
+            except Exception as exc:
+                logger.warning("edge-tts failed for beat %s (%s); falling back to pyttsx3: %s", beat.beat_id, voice, exc)
 
-    if route.backend == "edge_tts":
-        mp3_path = out / "narration.mp3"
-        if _synth_edge_tts(full_text, mp3_path, route.language):
-            return str(mp3_path)
-        # Offline fallback if no internet
-        wav_path = out / "narration.wav"
-        if _synth_pyttsx3(full_text, wav_path):
-            return str(wav_path)
+            used_backend = "pyttsx3"
+            if _synth_pyttsx3_wav(line, seg_wav):
+                beat_wavs.append(seg_wav)
 
-    if route.backend == "pyttsx3":
-        wav_path = out / "narration.wav"
-        if _synth_pyttsx3(full_text, wav_path):
-            return str(wav_path)
+        _concat_wavs(beat_wavs, final_wav)
 
-    return None
+    print(f"[TTS] backend={used_backend} | lang={lang} | device={device} | voice={voice}")
+    return str(final_wav)
