@@ -62,7 +62,7 @@ def extract_claims_from_sources(
         "Sources:\n" + "\n".join(source_lines)
     )
 
-    raw = provider.generate_text(prompt, use_smart=False, timeout_sec=90.0)
+    raw = provider.generate_text(prompt, use_smart=False, timeout_sec=90.0, response_format="json")
     if not raw:
         logger.warning("Ollama returned empty response for claim extraction on '%s'; using fallback.", topic)
         return _fallback_claims(topic, sources)

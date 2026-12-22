@@ -1,9 +1,12 @@
+import logging
 import os
 from pathlib import Path
 from typing import Any
 
 import httpx
 import yaml
+
+logger = logging.getLogger(__name__)
 
 
 def load_model_config(config_path: str = "config/pipeline.yaml") -> dict[str, Any]:
@@ -19,8 +22,6 @@ def load_model_config(config_path: str = "config/pipeline.yaml") -> dict[str, An
 
 
 class ModelProvider:
-    """Config-driven LLM adapter supporting local Ollama with zero-crash fallback."""
-
     def __init__(self, config_path: str = "config/pipeline.yaml") -> None:
         cfg = load_model_config(config_path)
         self.backend = os.getenv("MODEL_BACKEND", cfg.get("backend", "ollama"))
@@ -29,19 +30,33 @@ class ModelProvider:
         self.ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 
     def generate_text(
-        self, prompt: str, use_smart: bool = False, timeout_sec: float = 15.0
+        self,
+        prompt: str,
+        use_smart: bool = False,
+        timeout_sec: float = 60.0,
+        response_format: str | None = None,
     ) -> str | None:
         if self.backend != "ollama":
             return None
 
         model = self.smart_model if use_smart else self.fast_model
+        payload: dict[str, Any] = {
+            "model": model,
+            "prompt": prompt,
+            "stream": False,
+        }
+        if response_format:
+            payload["format"] = response_format
+
         try:
             with httpx.Client(timeout=timeout_sec) as client:
                 resp = client.post(
                     f"{self.ollama_base_url}/api/generate",
-                    json={"model": model, "prompt": prompt, "stream": False},
+                    json=payload,
                 )
                 resp.raise_for_status()
-                return (resp.json().get("response") or "").strip() or None
-        except Exception:
+                text = (resp.json().get("response") or "").strip()
+                return text or None
+        except Exception as exc:
+            logger.warning("Ollama call failed (model=%s, timeout=%ss): %s", model, timeout_sec, exc)
             return None
