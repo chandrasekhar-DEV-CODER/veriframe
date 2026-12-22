@@ -39,6 +39,18 @@ def _select_edge_voice(lang: str) -> str:
     return _EDGE_VOICES.get(key, "en-US-AndrewNeural")
 
 
+def _wav_duration_sec(path: Path) -> float:
+    if not path.exists() or path.stat().st_size <= 44:
+        return 0.0
+    try:
+        with wave.open(str(path), "rb") as wf:
+            frames = wf.getnframes()
+            rate = wf.getframerate() or 22050
+            return round(frames / float(rate), 3)
+    except Exception:
+        return 0.0
+
+
 async def _synth_edge_to_mp3(text: str, voice: str, out_mp3: Path, rate: str = "+0%", pitch: str = "+0Hz") -> bool:
     communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
     await communicate.save(str(out_mp3))
@@ -91,7 +103,9 @@ def _concat_wavs(wav_paths: list[Path], out_wav: Path) -> str:
     return str(out_wav)
 
 
-def synthesize_script_audio(script: ScriptSpec, output_dir: str, lang: str = "en") -> str:
+def synthesize_script_audio_with_durations(
+    script: ScriptSpec, output_dir: str, lang: str = "en"
+) -> tuple[str, list[float]]:
     out_dir_path = Path(output_dir)
     out_dir_path.mkdir(parents=True, exist_ok=True)
     final_wav = out_dir_path / "narration.wav"
@@ -99,6 +113,7 @@ def synthesize_script_audio(script: ScriptSpec, output_dir: str, lang: str = "en
     device = detect_device()
     voice = _select_edge_voice(lang)
     beat_wavs: list[Path] = []
+    durations: list[float] = []
     used_backend = "edge-tts"
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -106,23 +121,35 @@ def synthesize_script_audio(script: ScriptSpec, output_dir: str, lang: str = "en
         for idx, beat in enumerate(script.beats):
             line = (beat.narration or "").strip()
             if not line:
+                durations.append(float(beat.duration_sec))
                 continue
             seg_wav = tmp_dir / f"beat_{idx:02d}.wav"
             seg_mp3 = tmp_dir / f"beat_{idx:02d}.mp3"
 
+            synthesized = False
             try:
                 ok_mp3 = asyncio.run(_synth_edge_to_mp3(line, voice=voice, out_mp3=seg_mp3))
                 if ok_mp3 and _convert_audio_to_wav(seg_mp3, seg_wav):
                     beat_wavs.append(seg_wav)
-                    continue
+                    durations.append(max(1.5, _wav_duration_sec(seg_wav)))
+                    synthesized = True
             except Exception as exc:
                 logger.warning("edge-tts failed for beat %s (%s); falling back to pyttsx3: %s", beat.beat_id, voice, exc)
 
-            used_backend = "pyttsx3"
-            if _synth_pyttsx3_wav(line, seg_wav):
-                beat_wavs.append(seg_wav)
+            if not synthesized:
+                used_backend = "pyttsx3"
+                if _synth_pyttsx3_wav(line, seg_wav):
+                    beat_wavs.append(seg_wav)
+                    durations.append(max(1.5, _wav_duration_sec(seg_wav)))
+                else:
+                    durations.append(float(beat.duration_sec))
 
         _concat_wavs(beat_wavs, final_wav)
 
-    print(f"[TTS] backend={used_backend} | lang={lang} | device={device} | voice={voice}")
-    return str(final_wav)
+    print(f"[TTS] backend={used_backend} | lang={lang} | device={device} | voice={voice} | beat_durations={durations}")
+    return str(final_wav), durations
+
+
+def synthesize_script_audio(script: ScriptSpec, output_dir: str, lang: str = "en") -> str:
+    wav_path, _ = synthesize_script_audio_with_durations(script, output_dir, lang=lang)
+    return wav_path

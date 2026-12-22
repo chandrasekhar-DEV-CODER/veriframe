@@ -134,8 +134,9 @@ def acquire_beat_media(
     if pexels_clip:
         return "video", pexels_clip
 
-    wiki_img = fetch_wikimedia_image(query, out_dir=out_dir)
-    if wiki_img:
-        return "image", wiki_img
+    if os.getenv("ENABLE_WIKIMEDIA_FALLBACK", "0").strip() == "1":
+        wiki_img = fetch_wikimedia_image(query, out_dir=out_dir)
+        if wiki_img:
+            return "image", wiki_img
 
     return None

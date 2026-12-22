@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from veriframe.media.fetcher import acquire_beat_media
-from veriframe.media.tts import synthesize_script_audio
+from veriframe.media.tts import synthesize_script_audio_with_durations
 from veriframe.state.models import ScriptSpec
 
 _BEAT_THEMES = {
@@ -295,7 +295,16 @@ def render_video_from_cards(
     if write_subtitles:
         srt_path = write_srt(script, str(out / "subtitles.srt"))
 
-    voice_path = synthesize_script_audio(script, output_dir) if enable_tts else None
+    voice_path = None
+    beat_durations = [float(b.duration_sec) for b in script.beats]
+    if enable_tts:
+        voice_path, measured = synthesize_script_audio_with_durations(script, output_dir)
+        if len(measured) == len(script.beats):
+            beat_durations = measured
+            for b, d in zip(script.beats, beat_durations):
+                b.duration_sec = d
+            if write_subtitles:
+                srt_path = write_srt(script, str(out / "subtitles.srt"))
     bgm_path = _find_bgm_track()
 
     random.seed(42)
@@ -308,7 +317,8 @@ def render_video_from_cards(
         ok = False
         if media is not None:
             m_type, m_path = media
-            ok = _render_clip_segment(m_type, m_path, beat.duration_sec, seg_file, w, h, beat_idx)
+            seg_dur = beat_durations[beat_idx]
+            ok = _render_clip_segment(m_type, m_path, seg_dur, seg_file, w, h, beat_idx)
         if not ok:
             card_png = _render_editorial_card_png(
                 beat_id=beat.beat_id,
@@ -320,7 +330,7 @@ def render_video_from_cards(
                 w=w,
                 h=h,
             )
-            _render_clip_segment("image", card_png, beat.duration_sec, seg_file, w, h, beat_idx)
+            _render_clip_segment("image", card_png, beat_durations[beat_idx], seg_file, w, h, beat_idx)
         concat_lines.append(f"file '{seg_file.resolve().as_posix()}'")
 
     concat_file = out / "concat_segments.txt"
@@ -339,7 +349,7 @@ def render_video_from_cards(
     )
 
     final_mp4 = out / "final.mp4"
-    total_dur = max(1.0, sum(float(b.duration_sec) for b in script.beats))
+    total_dur = max(1.0, sum(beat_durations))
     _mux_audio_and_bgm(video_only, voice_path, bgm_path, final_mp4, total_dur)
 
     if video_only.exists():
