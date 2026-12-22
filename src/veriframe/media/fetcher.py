@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -8,10 +9,20 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
+_LAST_WIKI_TS = 0.0
+
 
 def _sanitize_slug(text: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", text.strip()).strip("_")
     return (cleaned[:40] or "media").lower()
+
+
+def _short_visual_query(query: str) -> str:
+    words = [
+        w for w in re.findall(r"[A-Za-z0-9]+", query)
+        if w.lower() not in {"scene", "hook", "what", "happened", "causes", "trajectory", "affected", "awareness"}
+    ]
+    return " ".join(words[:3]).strip() or query.strip()
 
 
 def find_local_clips(clips_dir: str = "assets/clips") -> list[Path]:
@@ -28,13 +39,14 @@ def fetch_pexels_video(query: str, out_dir: Path, orientation: str = "portrait")
         return None
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / f"pexels_{_sanitize_slug(query)}.mp4"
+    short_q = _short_visual_query(query)
+    target = out_dir / f"pexels_{_sanitize_slug(short_q)}.mp4"
     if target.exists() and target.stat().st_size > 0:
         return target
 
     try:
         headers = {"Authorization": api_key}
-        params = {"query": query, "per_page": 3, "orientation": orientation}
+        params = {"query": short_q, "per_page": 3, "orientation": orientation}
         with httpx.Client(timeout=15.0) as client:
             resp = client.get("https://api.pexels.com/videos/search", headers=headers, params=params)
             resp.raise_for_status()
@@ -50,22 +62,33 @@ def fetch_pexels_video(query: str, out_dir: Path, orientation: str = "portrait")
                     if target.stat().st_size > 0:
                         return target
     except Exception as exc:
-        logger.warning("Pexels video fetch failed for '%s': %s", query, exc)
+        logger.warning("Pexels video fetch failed for '%s': %s", short_q, exc)
     return None
 
 
 def fetch_wikimedia_image(query: str, out_dir: Path) -> Path | None:
-    """Fetches a permissive image from Wikimedia Commons without requiring an API key."""
+    global _LAST_WIKI_TS
     out_dir.mkdir(parents=True, exist_ok=True)
-    safe = _sanitize_slug(query)
+    short_q = _short_visual_query(query)
+    safe = _sanitize_slug(short_q)
+
+    cached = list(out_dir.glob(f"wiki_{safe}.*"))
+    for c in cached:
+        if c.is_file() and c.stat().st_size > 2048:
+            return c
+
+    elapsed = time.monotonic() - _LAST_WIKI_TS
+    if elapsed < 1.2:
+        time.sleep(1.2 - elapsed)
+    _LAST_WIKI_TS = time.monotonic()
 
     try:
         url = (
             "https://commons.wikimedia.org/w/api.php"
-            f"?action=query&format=json&generator=search&gsrnamespace=6"
-            f"&gsrlimit=4&prop=imageinfo&iiprop=url|mime&gsrsearch={quote(query)}"
+            "?action=query&format=json&generator=search&gsrnamespace=6"
+            f"&gsrlimit=3&prop=imageinfo&iiprop=url|mime&gsrsearch={quote(short_q)}"
         )
-        headers = {"User-Agent": "VeriFrameBot/0.2 (local research briefing renderer)"}
+        headers = {"User-Agent": "VeriFrame/0.2 (https://github.com/veriframe; contact@example.com)"}
         with httpx.Client(timeout=15.0, headers=headers) as client:
             resp = client.get(url)
             resp.raise_for_status()
@@ -80,15 +103,13 @@ def fetch_wikimedia_image(query: str, out_dir: Path) -> Path | None:
                 if mime in {"image/jpeg", "image/png"} and img_url:
                     ext = ".png" if mime == "image/png" else ".jpg"
                     target = out_dir / f"wiki_{safe}{ext}"
-                    if target.exists() and target.stat().st_size > 0:
-                        return target
                     img_resp = client.get(img_url, timeout=25.0)
                     img_resp.raise_for_status()
                     if len(img_resp.content) > 2048:
                         target.write_bytes(img_resp.content)
                         return target
     except Exception as exc:
-        logger.warning("Wikimedia image fetch failed for '%s': %s", query, exc)
+        logger.warning("Wikimedia image fetch failed for '%s': %s", short_q, exc)
     return None
 
 
@@ -98,12 +119,6 @@ def acquire_beat_media(
     cache_dir: str = ".cache/media",
     aspect_mode: str = "9:16",
 ) -> tuple[str, Path] | None:
-    """
-    Returns ('video', path) or ('image', path) for a beat using:
-    1. Local clips in assets/clips/ (cycled across beats)
-    2. Pexels stock video (if PEXELS_API_KEY is set)
-    3. Wikimedia Commons image (keyless fallback)
-    """
     local_clips = find_local_clips()
     if local_clips:
         return "video", local_clips[beat_index % len(local_clips)]
