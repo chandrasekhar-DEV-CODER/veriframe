@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 _URL_RE = re.compile(r"https?://\S+|\b[a-z0-9.-]+\.(?:com|org|in|net|gov|io)\b", re.IGNORECASE)
 _CODE_PREFIX_RE = re.compile(r"^[A-Z]{1,4}\d{3,}\s*\|\s*")
-_TRAILING_OUTLET_RE = re.compile(r"\s*[-–|]\s*[A-Za-z0-9 .&]+$")
+_TRAILING_OUTLET_RE = re.compile(r"\s+(?:[-–|])\s+(?:The\s+)?[A-Z][A-Za-z0-9.&\']+(?:\s+[A-Z][A-Za-z0-9.&\']+){0,3}\s*$")
 
 _ALLOWED_BEATS = (
     "HOOK",
@@ -25,7 +25,7 @@ def clean_spoken_line(text: str) -> str:
     out = _CODE_PREFIX_RE.sub("", text.strip())
     out = _URL_RE.sub("", out)
     out = _TRAILING_OUTLET_RE.sub("", out)
-    return " ".join(out.split()).strip(" .,-–|")
+    return " ".join(out.split()).strip(" ,–|")
 
 
 def validate_script_quality(script: ScriptSpec) -> list[str]:
@@ -75,10 +75,10 @@ Write a natural, human-spoken 4-beat script with ZERO URLs, ZERO report codes, Z
 Return ONLY valid JSON matching this schema:
 {{
   "beats": [
-    {{"beat_id": "HOOK", "narration": "...", "duration_sec": 12, "visual_query": "...", "cited_claim_ids": ["..."]}},
-    {{"beat_id": "WHAT_HAPPENED", "narration": "...", "duration_sec": 35, "visual_query": "...", "cited_claim_ids": ["..."]}},
-    {{"beat_id": "CAUSES_AND_TRAJECTORY", "narration": "...", "duration_sec": 35, "visual_query": "...", "cited_claim_ids": ["..."]}},
-    {{"beat_id": "AFFECTED_AND_AWARENESS", "narration": "...", "duration_sec": 28, "visual_query": "...", "cited_claim_ids": ["..."]}}
+    {{"beat_id": "HOOK", "narration": ".", "duration_sec": 12, "visual_query": ".", "cited_claim_ids": ["."]}},
+    {{"beat_id": "WHAT_HAPPENED", "narration": ".", "duration_sec": 35, "visual_query": ".", "cited_claim_ids": ["."]}},
+    {{"beat_id": "CAUSES_AND_TRAJECTORY", "narration": ".", "duration_sec": 35, "visual_query": ".", "cited_claim_ids": ["."]}},
+    {{"beat_id": "AFFECTED_AND_AWARENESS", "narration": ".", "duration_sec": 28, "visual_query": ".", "cited_claim_ids": ["."]}}
   ]
 }}"""
 
