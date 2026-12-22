@@ -39,6 +39,13 @@ def validate_script_quality(script: ScriptSpec) -> list[str]:
     return issues
 
 
+def _default_visual_query(topic: str, beat_id: str, statement: str) -> str:
+    cleaned = clean_spoken_line(statement)
+    words = [w for w in re.findall(r"[A-Za-z0-9]+", f"{topic} {cleaned}") if len(w) > 2]
+    focus = " ".join(words[:5]) or topic
+    return f"{focus} {beat_id.lower()} scene"
+
+
 def _build_llm_script(
     topic: str,
     verified_claims: list[ClaimNode],
@@ -61,14 +68,14 @@ Write a natural, human-spoken 4-beat script with ZERO URLs, ZERO report codes, Z
 Return ONLY valid JSON matching this schema:
 {{
   "beats": [
-    {{"beat_id": "HOOK", "narration": "...", "duration_sec": 12, "cited_claim_ids": ["..."]}},
-    {{"beat_id": "EVENT", "narration": "...", "duration_sec": 35, "cited_claim_ids": ["..."]}},
-    {{"beat_id": "CAUSES", "narration": "...", "duration_sec": 35, "cited_claim_ids": ["..."]}},
-    {{"beat_id": "IMPACT", "narration": "...", "duration_sec": 28, "cited_claim_ids": ["..."]}}
+    {{"beat_id": "HOOK", "narration": "...", "duration_sec": 12, "visual_query": "...", "cited_claim_ids": ["..."]}},
+    {{"beat_id": "EVENT", "narration": "...", "duration_sec": 35, "visual_query": "...", "cited_claim_ids": ["..."]}},
+    {{"beat_id": "CAUSES", "narration": "...", "duration_sec": 35, "visual_query": "...", "cited_claim_ids": ["..."]}},
+    {{"beat_id": "IMPACT", "narration": "...", "duration_sec": 28, "visual_query": "...", "cited_claim_ids": ["..."]}}
   ]
 }}"""
 
-    raw = provider.generate_text(prompt, use_smart=False, timeout_sec=90.0)
+    raw = provider.generate_text(prompt, use_smart=False, timeout_sec=30.0)
     if not raw:
         return None
     try:
@@ -83,17 +90,27 @@ Return ONLY valid JSON matching this schema:
             if not cited:
                 cited = [verified_claims[0].claim_id]
             dur = max(6.0, float(b.get("duration_sec", plan.target_duration_sec / 4)))
+            beat_id = b.get("beat_id", f"BEAT_{idx + 1}")
+            narration = clean_spoken_line(b.get("narration", ""))
+            vis_query = clean_spoken_line(b.get("visual_query", "")) or _default_visual_query(
+                topic, beat_id, narration or verified_claims[0].statement
+            )
             beats.append(
                 ScriptBeat(
-                    beat_id=b.get("beat_id", f"BEAT_{idx + 1}"),
+                    beat_id=beat_id,
                     target_window=f"{idx + 1}/4",
-                    narration=clean_spoken_line(b.get("narration", "")),
+                    narration=narration,
                     duration_sec=round(dur, 1),
+                    visual_query=vis_query,
                     cited_claim_ids=cited,
                     source_badge=f"{len(cited)} verified claim(s)",
                 )
             )
-        spec = ScriptSpec(topic=topic, beats=beats, total_duration_sec=round(sum(b.duration_sec for b in beats), 1))
+        spec = ScriptSpec(
+            topic=topic,
+            beats=beats,
+            total_duration_sec=round(sum(b.duration_sec for b in beats), 1),
+        )
         if not validate_script_quality(spec):
             return spec
     except Exception as exc:
@@ -117,7 +134,6 @@ def generate_4beat_script(
     if llm_spec is not None:
         return llm_spec
 
-    # Clean, non-repetitive deterministic fallback (never echoes URLs or repeats sentences)
     facts = [c for c in verified_claims if c.claim_type == "FACT"] or verified_claims
     causes = [c for c in verified_claims if c.claim_type == "CAUSE"]
     impacts = [c for c in verified_claims if c.claim_type == "AFFECTED_GROUP"]
@@ -134,6 +150,7 @@ def generate_4beat_script(
             target_window="0-25%",
             narration=f"Here is what the verified reporting on {topic} actually shows right now.",
             duration_sec=max(8.0, round(d * 0.65, 1)),
+            visual_query=_default_visual_query(topic, "HOOK", c_hook.statement),
             cited_claim_ids=[c_hook.claim_id],
             source_badge=f"VERIFIED ({c_hook.confidence_score:.2f})",
         ),
@@ -142,6 +159,7 @@ def generate_4beat_script(
             target_window="25-50%",
             narration=f"The core development is clear: {clean_spoken_line(c_event.statement)}.",
             duration_sec=d,
+            visual_query=_default_visual_query(topic, "EVENT", c_event.statement),
             cited_claim_ids=[c_event.claim_id],
             source_badge=f"VERIFIED ({c_event.confidence_score:.2f})",
         ),
@@ -150,6 +168,7 @@ def generate_4beat_script(
             target_window="50-75%",
             narration=f"Behind the headline, the key driver is this: {clean_spoken_line(c_cause.statement)}.",
             duration_sec=d,
+            visual_query=_default_visual_query(topic, "CAUSES", c_cause.statement),
             cited_claim_ids=[c_cause.claim_id],
             source_badge=f"VERIFIED ({c_cause.confidence_score:.2f})",
         ),
@@ -158,6 +177,7 @@ def generate_4beat_script(
             target_window="75-100%",
             narration=f"Going forward, keep an eye on how this plays out: {clean_spoken_line(c_impact.statement)}.",
             duration_sec=d,
+            visual_query=_default_visual_query(topic, "IMPACT", c_impact.statement),
             cited_claim_ids=[c_impact.claim_id],
             source_badge=f"VERIFIED ({c_impact.confidence_score:.2f})",
         ),

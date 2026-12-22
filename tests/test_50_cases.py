@@ -149,7 +149,10 @@ def test_cases_31_to_40_extraction_and_grounding(topic: str, ctype: str):
         confidence_score=0.9,
         verification_status="VERIFIED",
     )
-    script = generate_4beat_script(topic, [v_claim])
+    class _FastDummyProvider:
+        def generate_text(self, *args, **kwargs):
+            return ''
+    script = generate_4beat_script(topic, [v_claim], provider=_FastDummyProvider())
     assert len(script.beats) == 4
     passed, ratio, _ = audit_script_grounding(script, [v_claim])
     assert passed is True
