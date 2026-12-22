@@ -68,7 +68,9 @@ def _parse_rss_xml(xml_text: str, limit: int = 8) -> list[SourceDoc]:
         desc = (item.findtext("description") or "").strip()
         if not title or not link:
             continue
-        domain = _extract_domain(link)
+        source_el = item.find("source")
+        source_url = source_el.attrib.get("url", "") if source_el is not None else ""
+        domain = _extract_domain(source_url) if source_url else _extract_domain(link)
         docs.append(
             SourceDoc(
                 source_id=_make_source_id(link, title),
