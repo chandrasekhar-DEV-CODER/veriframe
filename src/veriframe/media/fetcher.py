@@ -10,6 +10,7 @@ import httpx
 logger = logging.getLogger(__name__)
 
 _LAST_WIKI_TS = 0.0
+_FAILED_WIKI_QUERIES: set[str] = set()
 
 
 def _sanitize_slug(text: str) -> str:
@@ -72,6 +73,9 @@ def fetch_wikimedia_image(query: str, out_dir: Path) -> Path | None:
     short_q = _short_visual_query(query)
     safe = _sanitize_slug(short_q)
 
+    if safe in _FAILED_WIKI_QUERIES:
+        return None
+
     cached = list(out_dir.glob(f"wiki_{safe}.*"))
     for c in cached:
         if c.is_file() and c.stat().st_size > 2048:
@@ -109,6 +113,7 @@ def fetch_wikimedia_image(query: str, out_dir: Path) -> Path | None:
                         target.write_bytes(img_resp.content)
                         return target
     except Exception as exc:
+        _FAILED_WIKI_QUERIES.add(safe)
         logger.warning("Wikimedia image fetch failed for '%s': %s", short_q, exc)
     return None
 
