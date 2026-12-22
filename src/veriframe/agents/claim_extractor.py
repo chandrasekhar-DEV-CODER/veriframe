@@ -30,7 +30,7 @@ def _fallback_claims(topic: str, sources: list[SourceDoc]) -> list[ClaimNode]:
                 horizon="NEAR_TERM",
                 supporting_source_ids=[src.source_id],
                 confidence_score=max(0.4, min(0.95, float(src.credibility_weight or 0.7))),
-                verification_status="UNVERIFIED",
+                verification_status="UNCORROBORATED",
             )
         )
     return claims
@@ -104,7 +104,7 @@ def extract_claims_from_sources(
                     horizon=horizon,
                     supporting_source_ids=sup_ids,
                     confidence_score=max(0.4, min(0.95, round(avg_cred, 2))),
-                    verification_status="UNVERIFIED",
+                    verification_status="UNCORROBORATED",
                 )
             )
 
