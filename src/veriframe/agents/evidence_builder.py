@@ -124,8 +124,27 @@ def enrich_source_tree(tree: SourceEvidenceTree, plan: BackendPlan) -> SourceEvi
                         [str(v).strip() for v in vals if is_clean_fact_line(str(v))][:6],
                     )
 
+    if isinstance(parsed, dict) and isinstance(parsed.get("long_summary"), str):
+        s_val = parsed["long_summary"].strip()
+        if is_clean_fact_line(s_val):
+            tree.long_summary = s_val[:1200]
+
     if not tree.keywords and not tree.reasons_and_root_causes:
         _heuristic_populate_tree(tree)
+
+    if not tree.long_summary:
+        parts = (
+            tree.why_it_arose[:2]
+            + tree.reasons_and_root_causes[:2]
+            + tree.historical_timeline[:1]
+            + tree.budgets_and_figures[:1]
+            + tree.actors_and_quotes[:1]
+        )
+        dedup = []
+        for p in parts:
+            if p not in dedup and is_clean_fact_line(p):
+                dedup.append(p)
+        tree.long_summary = " ".join(dedup)[:1200]
 
     return tree
 

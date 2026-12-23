@@ -14,6 +14,46 @@ from veriframe.media.audio_mixer import (
 from veriframe.state.evidence_graph import UnifiedEvidenceGraph
 
 
+
+def _read_max_duration_sec(default: int = 40) -> int:
+    import os
+    val = os.getenv("MAX_VIDEO_DURATION_SEC", "").strip()
+    if not val and Path(".env").exists():
+        for ln in Path(".env").read_text(encoding="utf-8", errors="ignore").splitlines():
+            if ln.strip().startswith("MAX_VIDEO_DURATION_SEC="):
+                val = ln.split("=", 1)[1].strip()
+                break
+    try:
+        sec = int(val)
+        return max(15, sec)
+    except Exception:
+        return default
+
+
+def _trim_to_words(text: str, max_words: int) -> str:
+    import re
+    clean = " ".join(text.split()).strip()
+    if len(clean.split()) <= max_words:
+        return clean
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
+    kept: list[str] = []
+    used = 0
+    for s in sentences:
+        wc = len(s.split())
+        if used + wc <= max_words:
+            kept.append(s)
+            used += wc
+        else:
+            break
+    if kept:
+        return " ".join(kept)
+    # Fallback: cut at last punctuation or space well before max_words without leaving dangling articles
+    words = clean.split()[:max_words]
+    while words and words[-1].lower().strip(",;:") in {"the", "a", "an", "to", "of", "and", "or", "in", "on", "for", "with"}:
+        words.pop()
+    return " ".join(words).rstrip(",;:") + "."
+
+
 def _ffmpeg_bin() -> str | None:
     exe = shutil.which("ffmpeg")
     if exe:
@@ -177,42 +217,71 @@ def render_evidence_video(
             c.statement for c in graph.verified_claims if is_clean_fact_line(c.statement)
         ]
 
+    max_sec = _read_max_duration_sec(40)
+    # ~2.4 spoken words/sec for en-IN-NeerjaNeural; reserve room across dynamic beats
+    total_word_budget = max(35, int(max_sec * 1.95))
+
+    summaries = [
+        t.long_summary.strip()
+        for t in graph.source_trees
+        if t.status == "OK"
+        and getattr(t, "long_summary", "").strip()
+        and not t.long_summary.strip().lower().startswith(("he ", "she ", "they ", "it ", "this "))
+    ]
+    if not summaries:
+        summaries = [
+            t.long_summary.strip()
+            for t in graph.source_trees
+            if t.status == "OK" and getattr(t, "long_summary", "").strip()
+        ]
+    main_context = summaries[0] if summaries else (clean_claims[0] if clean_claims else f"Multiple independent outlets reported on {graph.topic}.")
+    supporting_context = summaries[1] if len(summaries) > 1 else (clean_claims[1] if len(clean_claims) > 1 else "")
+    extra_claim = clean_claims[2] if len(clean_claims) > 2 else ""
+
+    intro_budget = max(10, int(total_word_budget * 0.18))
+    main_budget = max(12, int(total_word_budget * 0.36))
+    support_budget = max(10, int(total_word_budget * 0.28))
+    outro_budget = max(8, total_word_budget - (intro_budget + main_budget + support_budget))
+
     beats = [
         {
             "id": "beat_01_host",
             "is_presenter": True,
-            "tag": f"AI HOST INTRO | {plan.style_preset.upper()}",
+            "tag": f"AI HOST INTRO | {plan.style_preset.upper()} | MAX {max_sec}s",
             "caption": graph.topic,
-            "narration": f"Welcome to Veriframe. Today we investigate {graph.topic} — covering what happened, why it arose, its timeline, budgets, and cross-source facts.",
+            "narration": _trim_to_words(
+                f"Welcome to Veriframe. Here is the verified briefing on {graph.topic}.",
+                intro_budget,
+            ),
         },
         {
-            "id": "beat_02_what",
+            "id": "beat_02_main",
             "is_presenter": False,
-            "tag": "VERIFIED DEVELOPMENTS",
-            "caption": "Key findings across sources",
-            "narration": clean_claims[0]
-            if len(clean_claims) > 0
-            else f"Multiple independent outlets reported on {graph.topic}.",
-        },
-        {
-            "id": "beat_03_why",
-            "is_presenter": False,
-            "tag": "ROOT CAUSES & TIMELINE",
-            "caption": "Why it arose & context",
-            "narration": clean_claims[1]
-            if len(clean_claims) > 1
-            else "Here is the underlying background and drivers behind this development.",
-        },
-        {
-            "id": "beat_04_outro",
-            "is_presenter": False,
-            "tag": "CROSS-SOURCE CHECK",
-            "caption": f"{len([t for t in graph.source_trees if t.status == 'OK'])} sources cross-checked",
-            "narration": clean_claims[2]
-            if len(clean_claims) > 2
-            else "That concludes this multi-source briefing from Veriframe.",
+            "tag": "MAIN CONTEXT & SUMMARY",
+            "caption": "Verified synthesis",
+            "narration": _trim_to_words(main_context, main_budget),
         },
     ]
+    if supporting_context:
+        beats.append(
+            {
+                "id": "beat_03_support",
+                "is_presenter": False,
+                "tag": "SUPPORTING EVIDENCE",
+                "caption": "Root causes & figures",
+                "narration": _trim_to_words(supporting_context, support_budget),
+            }
+        )
+    if extra_claim:
+        beats.append(
+            {
+                "id": "beat_04_check",
+                "is_presenter": False,
+                "tag": "CROSS-SOURCE CHECK",
+                "caption": f"{len([t for t in graph.source_trees if t.status == 'OK'])} sources cross-checked",
+                "narration": _trim_to_words(extra_claim, outro_budget),
+            }
+        )
 
     beat_mp4s: list[Path] = []
     srt_lines: list[str] = []

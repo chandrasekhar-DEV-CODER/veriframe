@@ -24,6 +24,7 @@ class SourceEvidenceTree:
     status: str  # "OK" | "BLOCKED_OR_PAYWALLED" | "ERROR"
     full_text: str
     line_count: int
+    long_summary: str = ""
     child_urls_followed: list[str] = field(default_factory=list)
     keywords: list[str] = field(default_factory=list)
     entities: list[str] = field(default_factory=list)
