@@ -33,9 +33,9 @@ def _read_max_duration_sec(default: int = 40) -> int:
 def _trim_to_words(text: str, max_words: int) -> str:
     import re
     clean = " ".join(text.split()).strip()
-    if len(clean.split()) <= max_words:
-        return clean
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
+    if not sentences:
+        return clean
     kept: list[str] = []
     used = 0
     for s in sentences:
@@ -43,15 +43,10 @@ def _trim_to_words(text: str, max_words: int) -> str:
         if used + wc <= max_words:
             kept.append(s)
             used += wc
-        else:
-            break
     if kept:
         return " ".join(kept)
-    # Fallback: cut at last punctuation or space well before max_words without leaving dangling articles
-    words = clean.split()[:max_words]
-    while words and words[-1].lower().strip(",;:") in {"the", "a", "an", "to", "of", "and", "or", "in", "on", "for", "with"}:
-        words.pop()
-    return " ".join(words).rstrip(",;:") + "."
+    # If every single sentence is over budget, return the shortest complete sentence untouched
+    return min(sentences, key=lambda s: len(s.split()))
 
 
 def _ffmpeg_bin() -> str | None:

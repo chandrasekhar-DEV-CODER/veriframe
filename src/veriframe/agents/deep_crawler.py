@@ -55,6 +55,7 @@ _BOILERPLATE_LINE_PATTERNS = (
     r"early access to",
     r"get notified by email",
     r"published\s*-\s*[a-z]+\s+\d+",
+    r"published\s+on\s*[a-z]*\d+",
 )
 
 _BAD_MEDIA_TOKENS = (
