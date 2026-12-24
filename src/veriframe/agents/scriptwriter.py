@@ -1,187 +1,152 @@
-from __future__ import annotations
-
-import json
 import re
-import urllib.request
+from veriframe.config.providers import detect_providers
+from veriframe.config.gemini_client import gemini_generate_json
 
-from veriframe.state.evidence_graph import UnifiedEvidenceGraph
-
-
-def _call_ollama(prompt: str, model: str = "llama3.2:3b", timeout: int = 45) -> str:
-    payload = json.dumps(
-        {
-            "model": model,
-            "prompt": prompt,
-            "stream": False,
-            "options": {"temperature": 0.3, "num_predict": 320},
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        "http://127.0.0.1:11434/api/generate",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        return str(data.get("response", "")).strip()
+_SOURCE_LEAK_RE = re.compile(
+    r"\b(?:source\s*[:\-–—]|according to\s+(?:theprint|india today|the hindu|livemint|moneycontrol|firstpost|wion|business standard|swarajya|the hans india|dd news|news on air|republic world|bing news|google news)|from\s+(?:theprint|india today|the hindu|livemint|moneycontrol|firstpost|wion|business standard))\b[^.!?]*[.!?]?",
+    re.IGNORECASE,
+)
 
 
-def _is_on_topic(topic: str, text: str) -> bool:
-    t_words = {w.lower() for w in re.findall(r"[A-Za-z]{4,}", topic)}
-    s_words = {w.lower() for w in re.findall(r"[A-Za-z]{4,}", text)}
-    return bool(t_words & s_words) or any(w in text.lower() for w in ("quantum", "budget", "crore", "million", "export"))
-
-
-def write_broadcast_beats(
-    graph: UnifiedEvidenceGraph,
-    max_duration_sec: int = 40,
-    model: str = "llama3.2:3b",
-) -> list[dict] | None:
-    """Use local LLM to turn verified/contested claims into a natural 4-beat anchor script."""
-    topic = graph.topic
-    on_topic_claims = [
-        c for c in graph.verified_claims
-        if _is_on_topic(topic, c.statement)
-    ][:8]
-    if not on_topic_claims:
-        return None
-
-    facts_block = "\n".join(
-        f"- [{c.verification_status}] ({c.category}) {c.statement}"
-        for c in on_topic_claims
-    )
-    target_words = max(45, int(max_duration_sec * 1.9))
-
-    prompt = (
-        f"You are a crisp TV news anchor writing a {max_duration_sec}-second briefing (around {target_words} words total) on: {topic}.\n"
-        f"Motto: {graph.motto}\n"
-        f"Facts:\n{facts_block}\n\n"
-        f"Rules:\n"
-        f"1. Write EXACTLY 4 short spoken beats as a JSON array of objects with keys: tag, spoken, caption.\n"
-        f"2. Beat 1: Hook/Intro. Beat 2: Core Event. Beat 3: Causes/Timeline/Contested debate. Beat 4: Impact/Takeaway.\n"
-        f"3. Drop any unrelated facts not directly about {topic}. Do NOT cut sentences mid-way.\n"
-        f"4. Return ONLY valid JSON."
-    )
-    try:
-        raw = _call_ollama(prompt, model=model)
-        start, end = raw.find("["), raw.rfind("]")
-        if start == -1 or end <= start:
-            return None
-        parsed = json.loads(raw[start : end + 1])
-        if not isinstance(parsed, list) or len(parsed) < 2:
-            return None
-        beats: list[dict] = []
-        for idx, item in enumerate(parsed[:4]):
-            spoken = str(item.get("spoken", "")).strip()
-            if not spoken:
-                continue
-            beats.append(
-                {
-                    "tag": str(item.get("tag", f"BEAT {idx+1}")).strip()[:42],
-                    "spoken": spoken,
-                    "caption": str(item.get("caption", spoken)).strip()[:90],
-                    "is_presenter": idx == 0,
-                }
-            )
-        return beats if len(beats) >= 2 else None
-    except Exception:
-        return None
-
-
-def build_beats_with_fallback(
-    graph: UnifiedEvidenceGraph,
-    fallback_beats: list[dict],
-    max_duration_sec: int = 40,
-    model: str = "llama3.2:3b",
-) -> list[dict]:
-    """Use LLM 4-beat scriptwriter when available, else return existing deterministic beats."""
-    llm_beats = write_broadcast_beats(graph, max_duration_sec=max_duration_sec, model=model)
-    if llm_beats:
-        return llm_beats
-    return fallback_beats
-
-
-def _trim_complete_sentence(text: str, max_chars: int = 220) -> str:
-    """Trim text cleanly at a sentence boundary so voiceover never cuts off mid-sentence."""
-    cleaned = " ".join((text or "").split()).strip()
+def _trim_complete_sentence(text: str, max_len: int = 240) -> str:
+    cleaned = re.sub(r"\s+", " ", (text or "")).strip()
     if not cleaned:
         return ""
-    if len(cleaned) <= max_chars:
-        return cleaned if cleaned[-1] in ".!?" else cleaned + "."
-    window = cleaned[:max_chars]
-    last_end = max(window.rfind(". "), window.rfind("! "), window.rfind("? "))
-    if last_end > 40:
-        return window[: last_end + 1].strip()
-    cut = window.rsplit(" ", 1)[0].strip()
-    return (cut + ".") if cut and cut[-1] not in ".!?" else cut
+    if len(cleaned) <= max_len:
+        return cleaned
+    cut = cleaned[:max_len]
+    for punct in (". ", "! ", "? ", "; ", ", "):
+        idx = cut.rfind(punct)
+        if idx > int(max_len * 0.45):
+            return cut[: idx + 1].strip()
+    return cut.rsplit(" ", 1)[0].strip() + "..."
+
+
+def _sanitize_spoken_line(line: str, seen_phrases: set[str]) -> str:
+    s = _SOURCE_LEAK_RE.sub(" ", line or "")
+    # Remove trailing " - Publisher Name" patterns often found in news headlines
+    s = re.sub(
+        r"\s+[-–—]\s+(?:ThePrint|India Today|The Hindu|Livemint|Moneycontrol(?:\.com)?|Firstpost|WION|Business Standard|Swarajya|The Hans India|DD News|News On AIR|Republic World|Adda247)\b.*$",
+        "",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(r"\s+", " ", s).strip(" ,;-")
+    if not s:
+        return ""
+
+    # Deduplicate repeated sentences or overlapping n-gram clauses
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", s) if p.strip()]
+    kept_parts: list[str] = []
+    for p in parts:
+        norm = re.sub(r"[^a-z0-9]+", " ", p.lower()).strip()
+        words = norm.split()
+        if len(words) >= 5:
+            sig = " ".join(words[:7])
+            if sig in seen_phrases or norm in seen_phrases:
+                continue
+            seen_phrases.add(sig)
+            seen_phrases.add(norm)
+        kept_parts.append(p)
+
+    merged = " ".join(kept_parts).strip()
+    if merged and merged[-1] not in ".!?":
+        merged += "."
+    return _trim_complete_sentence(merged, 230)
 
 
 def build_high_retention_beats(topic: str, claims: list[dict], max_beats: int = 4) -> list[dict]:
-    """Build punchy VR Raja / Ajude-style 4-beat documentary script (auto-upgrades to Gemini when keyed)."""
-    from veriframe.config.providers import detect_providers
-    from veriframe.config.gemini_client import gemini_generate_json
-
+    """
+    Build tight, non-repetitive documentary beats (HOOK, REVEAL, REALITY_CHECK, OUTRO).
+    Auto-upgrades to Gemini when GEMINI_API_KEY is configured; never speaks source names aloud.
+    """
     routing = detect_providers()
+    seen_phrases: set[str] = set()
+    t = (topic or "This development").strip()
+
+    evidence_lines = []
+    for c in claims[:16]:
+        stmt = str(c.get("statement") or "").strip()
+        if not stmt:
+            continue
+        # Strip explicit "(source: ...)" tags before passing facts so the LLM doesn't read them aloud
+        stmt_clean = re.sub(r"\s*\(source:[^)]*\)", "", stmt, flags=re.IGNORECASE).strip()
+        if stmt_clean:
+            evidence_lines.append(f"- {stmt_clean}")
+
     if routing.llm_backend == "gemini":
-        facts = "\n".join(
-            f"- [{c.get('verification_status', 'UNCORROBORATED')}] {c.get('statement', '')}"
-            for c in claims[:12]
-            if c.get("statement")
-        ) or f"- Topic: {topic}"
+        facts_block = "\n".join(evidence_lines[:12]) if evidence_lines else f"- Topic: {t}"
         prompt = (
-            f"You are a high-retention investigative video scriptwriter (VR Raja / Ajude style) for '{topic}'.\n"
-            f"Evidence notes:\n{facts}\n\n"
-            "Return strictly JSON with key 'beats': a list of exactly 4 objects in order "
-            "[HOOK, REVEAL, REALITY_CHECK, OUTRO]. Each object must have:\n"
-            "- 'tag': 'HOOK' | 'REVEAL' | 'REALITY_CHECK' | 'OUTRO'\n"
-            "- 'spoken': 1-2 punchy, natural spoken sentences (no 'Welcome to', no filler, max 28 words each)\n"
-            "- 'caption': short 6-10 word on-screen headline\n"
-            "- 'is_presenter': true for HOOK and OUTRO, false for REVEAL and REALITY_CHECK.\n"
-            "Do not invent specific numbers or dates not supported by the topic or evidence."
+            f"You are a sharp investigative documentary scriptwriter (VR Raja / Ajude style) on '{t}'.\n"
+            f"Extracted reporting notes:\n{facts_block}\n\n"
+            "Write strictly JSON with key 'beats': a list of 4 objects in order "
+            "[HOOK, REVEAL, REALITY_CHECK, OUTRO].\n"
+            "STRICT RULES:\n"
+            "1. NEVER say 'source', 'according to', publisher names, or 'welcome to'.\n"
+            "2. NEVER repeat the same sentence or phrase across beats.\n"
+            "3. Ground concrete milestones, initiatives, or claims in the reporting notes without inventing fake statistics or dates.\n"
+            "4. Each beat needs:\n"
+            "   - 'tag': 'HOOK' | 'REVEAL' | 'REALITY_CHECK' | 'OUTRO'\n"
+            "   - 'spoken': 1-2 crisp, natural spoken sentences (max 32 words)\n"
+            "   - 'caption': concise 5-8 word lower-third headline\n"
+            "   - 'use_presenter': true for HOOK and OUTRO, false for REVEAL and REALITY_CHECK"
         )
         gem = gemini_generate_json(prompt)
-        if isinstance(gem, dict) and isinstance(gem.get("beats"), list) and len(gem["beats"]) >= 3:
-            cleaned = []
+        if isinstance(gem, dict) and isinstance(gem.get("beats"), list):
+            out: list[dict] = []
             for b in gem["beats"][:max_beats]:
-                if not isinstance(b, dict) or not b.get("spoken"):
+                if not isinstance(b, dict):
                     continue
-                cleaned.append({
-                    "tag": str(b.get("tag", "BEAT")).upper(),
-                    "spoken": _trim_complete_sentence(str(b["spoken"]), 220),
-                    "caption": _trim_complete_sentence(str(b.get("caption") or b["spoken"]), 90),
-                    "is_presenter": bool(b.get("is_presenter", False)),
+                spoken = _sanitize_spoken_line(str(b.get("spoken") or ""), seen_phrases)
+                if not spoken:
+                    continue
+                cap = _sanitize_spoken_line(str(b.get("caption") or spoken), set()).rstrip(".")
+                out.append({
+                    "tag": str(b.get("tag") or "BEAT").upper(),
+                    "spoken": spoken,
+                    "caption": _trim_complete_sentence(cap, 72),
+                    "use_presenter": bool(b.get("use_presenter", False)),
                 })
-            if len(cleaned) >= 3:
-                return cleaned
+            if len(out) >= 3:
+                return out
 
-    t = (topic or "This development").strip()
-    verified = [c for c in claims if str(c.get("verification_status", "")).upper() == "VERIFIED"]
-    contested = [c for c in claims if str(c.get("verification_status", "")).upper() == "CONTESTED"]
+    # Zero-cost deterministic fallback with anti-repetition & zero spoken sources
+    highlights = []
+    for line in evidence_lines:
+        raw = line.lstrip("- ").strip()
+        cleaned = _sanitize_spoken_line(raw, seen_phrases)
+        if cleaned and len(cleaned.split()) >= 6:
+            highlights.append(cleaned)
+        if len(highlights) >= 2:
+            break
 
-    def _stmt(pool: list[dict], idx: int, fallback: str) -> str:
-        if idx < len(pool) and pool[idx].get("statement"):
-            return _trim_complete_sentence(str(pool[idx]["statement"]))
-        return fallback
-
-    hook_text = (
-        f"Everyone is talking about {t}—but here is what the verified evidence actually shows."
-        if contested
-        else f"Here is the real story behind {t}, stripped of hype and cross-checked across sources."
-    )
-    reveal_text = _stmt(verified or claims, 0, f"Multiple reports now track major developments around {t}.")
-    catch_text = (
-        f"Reality check: {len(contested)} claims are still contested across outlets. "
-        + _stmt(contested, 0, "Independent confirmation is still pending on key numbers.")
-        if contested
-        else _stmt(claims, 1, "Independent sources agree on the core direction, though full timelines remain under watch.")
-    )
-    outro_text = _stmt(claims, 2, f"Watch the official filings and budgets next—that will decide whether {t} delivers.")
+    h1 = highlights[0] if len(highlights) >= 1 else f"Major developments are accelerating around {t}."
+    h2 = highlights[1] if len(highlights) >= 2 else f"Execution details and institutional backing for {t} are now drawing closer scrutiny."
 
     beats = [
-        {"tag": "HOOK", "spoken": _trim_complete_sentence(hook_text), "caption": _trim_complete_sentence(hook_text, 120), "is_presenter": True},
-        {"tag": "REVEAL", "spoken": reveal_text, "caption": _trim_complete_sentence(reveal_text, 120), "is_presenter": False},
-        {"tag": "REALITY_CHECK", "spoken": _trim_complete_sentence(catch_text), "caption": _trim_complete_sentence(catch_text, 120), "is_presenter": False},
-        {"tag": "OUTRO", "spoken": outro_text, "caption": _trim_complete_sentence(outro_text, 120), "is_presenter": True},
+        {
+            "tag": "HOOK",
+            "spoken": _sanitize_spoken_line(f"Why is {t} suddenly commanding attention right now, and what actually changes on the ground?", seen_phrases),
+            "caption": _trim_complete_sentence(f"Why {t} Matters Now", 72),
+            "use_presenter": True,
+        },
+        {
+            "tag": "REVEAL",
+            "spoken": h1,
+            "caption": _trim_complete_sentence(h1.rstrip("."), 72),
+            "use_presenter": False,
+        },
+        {
+            "tag": "REALITY_CHECK",
+            "spoken": _sanitize_spoken_line(f"{h2} Announcements alone do not guarantee timelines, funding flow, or real-world delivery.", seen_phrases),
+            "caption": _trim_complete_sentence("Execution vs. Announcements", 72),
+            "use_presenter": False,
+        },
+        {
+            "tag": "OUTRO",
+            "spoken": _sanitize_spoken_line(f"Watch how {t} moves from announcements to measurable milestones before taking a side.", seen_phrases),
+            "caption": _trim_complete_sentence("What to Watch Next", 72),
+            "use_presenter": True,
+        },
     ]
-    return beats[:max_beats]
+    return [b for b in beats if b["spoken"]][:max_beats]

@@ -270,6 +270,24 @@ def _render_editorial_card_png(
     return out_png
 
 
+def _collect_presenter_clips(run_dir: str | Path) -> list[Path]:
+    """Collect real presenter video clips from media/presenter or the run directory."""
+    found: list[Path] = []
+    presenter_dir = Path("media/presenter")
+    if presenter_dir.is_dir():
+        for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm"):
+            found.extend(presenter_dir.glob(ext))
+    run_path = Path(run_dir)
+    if run_path.exists():
+        for ext in ("presenter*.mp4", "presenter*.mov"):
+            found.extend(run_path.rglob(ext))
+    unique_clips: dict[Path, Path] = {}
+    for clip in found:
+        if clip.is_file() and clip.stat().st_size > 50_000:
+            unique_clips[clip.resolve()] = clip
+    return sorted(unique_clips.values())
+
+
 def render_upgraded_briefing_mp4(
     run_dir: str = "runs/e2e_upgraded_quantum_valley",
     language: str = "en",
@@ -303,6 +321,8 @@ def render_upgraded_briefing_mp4(
     voice = voice_map.get((language or "en").lower(), voice_map["en"])
     beats_dir = out_dir / "upgraded_beats"
     beats_dir.mkdir(parents=True, exist_ok=True)
+
+    presenter_clips = _collect_presenter_clips(run_dir)
 
     # Always fetch fresh pool if fewer than 6 images exist
     candidate_imgs = sorted(
