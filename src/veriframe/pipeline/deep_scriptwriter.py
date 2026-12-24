@@ -108,3 +108,25 @@ RESEARCH DOSSIER:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return payload
+
+def _ensure_non_empty_beats(beats: list[dict], topic: str) -> list[dict]:
+    if not beats:
+        return [
+            {
+                "beat": "HOOK",
+                "spoken": f"What is actually driving recent developments around {topic}, and what do the available records show?",
+            },
+            {
+                "beat": "OUTRO",
+                "spoken": f"Coverage of {topic} remains active as further primary details and verified updates emerge.",
+            },
+        ]
+    fixed = []
+    for idx, b in enumerate(beats, start=1):
+        item = dict(b)
+        spoken = str(item.get("spoken") or "").strip()
+        if not spoken:
+            label = str(item.get("beat") or f"SECTION_{idx}")
+            item["spoken"] = f"In this part of the briefing on {topic} ({label}), verified details are still limited."
+        fixed.append(item)
+    return fixed
