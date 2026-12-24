@@ -36,3 +36,15 @@ def verify_image_relevance(image_path: str | Path, topic: str) -> dict:
             return {"accepted": bool(res["accepted"]), "mode": "gemini", "reason": str(res.get("reason", ""))}
 
     return {"accepted": True, "mode": "local_heuristic", "reason": "size_and_name_ok"}
+
+HARD_BLOCK_TERMS = (
+    "epi info", "epi_info", "cdc", "training series", "shape of bits",
+    "bits and qubits", "slide", "powerpoint", "presentation", "infographic",
+    "diagram", "chart", "icon", "logo", "rigging", "crate", "trench",
+    "excavation", "debris", "screencast", "tutorial", "scrubber",
+)
+
+
+def is_blocked_by_name_or_text(label: str) -> bool:
+    low = (label or "").lower()
+    return any(term in low for term in HARD_BLOCK_TERMS)

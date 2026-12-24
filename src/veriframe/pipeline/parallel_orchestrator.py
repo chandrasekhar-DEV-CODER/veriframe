@@ -444,6 +444,16 @@ def render_upgraded_briefing_mp4(
                 veo_clips_generated += 1
                 motion_clips.insert(0, res_clip)
 
+
+    from veriframe.media.visual_manifest import VisualManifest
+    from veriframe.media.vision_filter import is_blocked_by_name_or_text
+
+    manifest = VisualManifest(out_dir / "used_visual_manifest.json")
+    if "candidate_imgs" in locals():
+        candidate_imgs = [p for p in candidate_imgs if not is_blocked_by_name_or_text(p.name)]
+    if "motion_clips" in locals():
+        motion_clips = [p for p in motion_clips if not is_blocked_by_name_or_text(p.name)]
+
     async def _tts(text: str, out_mp3: Path) -> None:
         import edge_tts
         communicate = edge_tts.Communicate(text, voice, rate="+8%")
