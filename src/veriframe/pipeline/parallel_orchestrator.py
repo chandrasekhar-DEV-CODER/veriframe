@@ -329,12 +329,12 @@ def render_upgraded_briefing_mp4(
         p for p in Path(run_dir).rglob("*")
         if p.suffix.lower() in (".jpg", ".jpeg", ".png") and "upgraded_beats" not in str(p) and p.stat().st_size > 20000
     )
-    if len(candidate_imgs) < 6:
+    if len(candidate_imgs) < 16:
         from veriframe.media.image_fetcher import fetch_topic_images
         fetched = fetch_topic_images(
             topic=topic,
             dest_dir=out_dir / "broll",
-            max_images=12,
+            max_images=20,
         )
         seen = {p.resolve() for p in candidate_imgs}
         for fp in fetched:
