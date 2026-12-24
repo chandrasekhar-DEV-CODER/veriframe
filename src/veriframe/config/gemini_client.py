@@ -13,7 +13,7 @@ def _get_key() -> str | None:
     return key if is_real_api_key(key) else None
 
 
-def gemini_generate_json(prompt: str, model: str = "gemini-2.5-flash", timeout_sec: int = 25) -> dict | list | None:
+def gemini_generate_json(prompt: str, model: str = "gemini-3.5-flash-lite", timeout_sec: int = 25) -> dict | list | None:
     key = _get_key()
     if not key:
         return None
@@ -37,7 +37,7 @@ def gemini_generate_json(prompt: str, model: str = "gemini-2.5-flash", timeout_s
         return None
 
 
-def gemini_verify_image(image_path: str | Path, topic: str, model: str = "gemini-2.5-flash") -> dict | None:
+def gemini_verify_image(image_path: str | Path, topic: str, model: str = "gemini-3.5-flash-lite") -> dict | None:
     key = _get_key()
     p = Path(image_path)
     if not key or not p.exists():
