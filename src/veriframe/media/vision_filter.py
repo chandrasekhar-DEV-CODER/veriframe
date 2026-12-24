@@ -48,3 +48,33 @@ HARD_BLOCK_TERMS = (
 def is_blocked_by_name_or_text(label: str) -> bool:
     low = (label or "").lower()
     return any(term in low for term in HARD_BLOCK_TERMS)
+
+def is_slide_or_ui_frame(img_path: str | Path) -> bool:
+    """Zero-cost local check to reject presentation slides, text cards, and video player scrubbars."""
+    try:
+        import numpy as np
+        from PIL import Image
+    except Exception:
+        return False
+    try:
+        with Image.open(img_path) as im:
+            rgb = im.convert("RGB").resize((320, 180))
+            arr = np.asarray(rgb, dtype=np.float32)
+
+        # Bottom 12% strip: video player scrubbars/controls often sit as a solid bar with high-contrast play/timeline marks
+        h, w, _ = arr.shape
+        bottom = arr[int(h * 0.88):, :, :]
+        row_std = bottom.std(axis=1).mean(axis=1)
+        if float(row_std.max()) > 55.0 and float(row_std.min()) < 8.0:
+            return True
+
+        # Uniform/flat slide background check: large fraction of pixels sharing near-identical color
+        flat_rgb = arr.reshape(-1, 3)
+        quant = (flat_rgb // 24).astype(np.int32)
+        _, counts = np.unique(quant, axis=0, return_counts=True)
+        dominant_ratio = float(counts.max()) / float(len(flat_rgb))
+        if dominant_ratio > 0.52:
+            return True
+    except Exception:
+        return False
+    return False

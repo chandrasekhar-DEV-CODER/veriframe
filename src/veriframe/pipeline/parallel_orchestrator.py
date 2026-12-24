@@ -450,9 +450,15 @@ def render_upgraded_briefing_mp4(
 
     manifest = VisualManifest(out_dir / "used_visual_manifest.json")
     if "candidate_imgs" in locals():
-        candidate_imgs = [p for p in candidate_imgs if not is_blocked_by_name_or_text(p.name)]
+        candidate_imgs = [
+            p for p in candidate_imgs
+            if not is_blocked_by_name_or_text(p.name) and not is_slide_or_ui_frame(p)
+        ]
     if "motion_clips" in locals():
-        motion_clips = [p for p in motion_clips if not is_blocked_by_name_or_text(p.name)]
+        motion_clips = [
+            p for p in motion_clips
+            if not is_blocked_by_name_or_text(p.name)
+        ]
 
     async def _tts(text: str, out_mp3: Path) -> None:
         import edge_tts
@@ -524,7 +530,7 @@ def render_upgraded_briefing_mp4(
                     chosen_video = presenter_clips[pres_cursor % len(presenter_clips)]
                     pres_cursor += 1
                 elif motion_clips and (c_idx % 2 == 0 or not candidate_imgs):
-                    chosen_video = motion_clips[vid_cursor % len(motion_clips)]
+                    chosen_video = manifest.pick_next(motion_clips, 0, is_video=True, cooldown=10) or motion_clips[vid_cursor % len(motion_clips)]
                     vid_cursor += 1
 
                 if chosen_video is not None:
@@ -550,7 +556,7 @@ def render_upgraded_briefing_mp4(
                         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     )
                 else:
-                    bg_img = candidate_imgs[img_cursor % len(candidate_imgs)] if candidate_imgs else None
+                    bg_img = manifest.pick_next(candidate_imgs, 1, is_video=False, cooldown=10) or candidate_imgs[img_cursor % len(candidate_imgs)]
                     img_cursor += 1
                     frames = max(24, int(round(sub_dur * 24)))
                     if (total_cuts % 2) == 1:
@@ -613,6 +619,7 @@ def render_upgraded_briefing_mp4(
     srt_path = out_dir / "veriframe_upgraded.srt"
     srt_path.write_text("\n".join(srt_lines), encoding="utf-8")
 
+    manifest.save()
     mp4_path = out_dir / "veriframe_upgraded.mp4"
     if has_ffmpeg and clip_paths:
         concat_file = beats_dir / "concat.txt"
