@@ -138,7 +138,19 @@ def run_upgraded_briefing(
 
     scraper = web_scraper_fn or (lambda _t: [])
     ingested = run_parallel_dual_ingestion(topic=topic, web_scraper_fn=scraper, language=language, max_feeds=20)
-    beats = build_high_retention_beats(topic=topic, claims=[], max_beats=4)
+    extracted_claims = []
+    for tree in ingested["all_source_trees"]:
+        for item in tree.get("items", []):
+            title = str(item.get("title") or "").strip()
+            summary = str(item.get("summary") or "").strip()
+            stmt = title if len(title) > 25 else summary
+            if stmt:
+                extracted_claims.append({
+                    "statement": stmt,
+                    "verification_status": "UNCORROBORATED",
+                    "source_tree_id": tree.get("source_tree_id"),
+                })
+    beats = build_high_retention_beats(topic=topic, claims=extracted_claims, max_beats=4)
     for b in beats:
         b["cuts"] = plan_fast_cut_segments(total_duration_sec=8.0, target_cut_sec=3.0)
 
