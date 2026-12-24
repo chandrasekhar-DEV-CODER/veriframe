@@ -288,6 +288,68 @@ def _collect_presenter_clips(run_dir: str | Path) -> list[Path]:
     return sorted(unique_clips.values())
 
 
+def _render_lower_third_overlay_png(
+    out_png: Path,
+    tag: str,
+    topic: str,
+    caption: str,
+    beat_index: int,
+    total_beats: int,
+) -> Path:
+    """Render a transparent 1280x720 lower-third HUD overlay PNG so text stays crisp over any background."""
+    import textwrap
+    from PIL import Image, ImageDraw, ImageFont
+
+    W, H = 1280, 720
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+
+    for y in range(int(H * 0.62), H):
+        alpha = int(215 * ((y - H * 0.62) / (H * 0.38)))
+        draw.line([(0, y), (W, y)], fill=(6, 10, 20, alpha))
+
+    def _font(size: int, bold: bool = False):
+        candidates = (
+            ["C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf"]
+            if bold
+            else ["C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf"]
+        )
+        for c in candidates:
+            if Path(c).exists():
+                return ImageFont.truetype(c, size)
+        return ImageFont.load_default()
+
+    f_tag = _font(17, bold=True)
+    f_cap = _font(28, bold=True)
+    f_meta = _font(15, bold=False)
+
+    label = tag.upper().replace("_", " ")
+    lb = draw.textbbox((0, 0), label, font=f_tag)
+    lw = lb[2] - lb[0]
+    draw.rounded_rectangle([34, 28, 34 + lw + 26, 62], radius=6, fill=(14, 165, 233, 235))
+    draw.text((47, 35), label, font=f_tag, fill=(255, 255, 255, 255))
+
+    draw.rounded_rectangle([W - 156, 28, W - 36, 60], radius=6, fill=(10, 15, 28, 195))
+    draw.text((W - 142, 35), "VERIFRAME", font=f_tag, fill=(226, 232, 240, 255))
+
+    wrapped = textwrap.wrap(caption, width=56)[:2]
+    strap_h = 46 + len(wrapped) * 34
+    y_top = max(80, H - strap_h - 28)
+    draw.rectangle([36, y_top, 43, H - 28], fill=(56, 189, 248, 255))
+    ty = y_top + 4
+    for line in wrapped:
+        draw.text((60, ty), line, font=f_cap, fill=(248, 250, 252, 255))
+        ty += 34
+    draw.text((60, H - 52), topic.upper()[:52], font=f_meta, fill=(148, 163, 184, 255))
+
+    prog_w = int(W * (beat_index / max(1, total_beats)))
+    draw.rectangle([0, H - 5, prog_w, H], fill=(56, 189, 248, 255))
+
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    overlay.save(out_png)
+    return out_png
+
+
 def render_upgraded_briefing_mp4(
     run_dir: str = "runs/e2e_upgraded_quantum_valley",
     language: str = "en",
