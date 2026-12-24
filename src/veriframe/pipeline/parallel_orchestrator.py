@@ -194,14 +194,13 @@ def _render_editorial_card_png(
     total_beats: int,
     bg_image_path: Path | None = None,
 ) -> Path:
-    """Render a crisp 1280x720 editorial frame with background photo (if any), gradient overlay, headline, and captions."""
+    """Render a clean 1280x720 documentary frame: full-bleed photo + minimal top pill + crisp lower-third strap."""
     import textwrap
     from PIL import Image, ImageDraw, ImageFont
 
     W, H = 1280, 720
     if bg_image_path and bg_image_path.exists():
         img = Image.open(bg_image_path).convert("RGB")
-        # Center-crop to 16:9
         iw, ih = img.size
         target_ratio = W / H
         if iw / ih > target_ratio:
@@ -213,18 +212,18 @@ def _render_editorial_card_png(
             top = (ih - nh) // 2
             img = img.crop((0, top, iw, top + nh))
         img = img.resize((W, H), Image.Resampling.LANCZOS)
-        # Dark scrim for legibility
-        overlay = Image.new("RGBA", (W, H), (8, 12, 24, 175))
-        img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+        # Subtle bottom gradient scrim ONLY (keeps photo clear and vivid)
+        grad = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gdraw = ImageDraw.Draw(grad)
+        for y in range(int(H * 0.55), H):
+            alpha = int(215 * ((y - H * 0.55) / (H * 0.45)))
+            gdraw.line([(0, y), (W, y)], fill=(6, 10, 20, alpha))
+        img = Image.alpha_composite(img.convert("RGBA"), grad).convert("RGB")
     else:
-        palettes = [(10, 18, 38), (16, 20, 32), (12, 24, 34), (18, 14, 30)]
+        palettes = [(12, 19, 36), (16, 22, 34), (10, 24, 34), (18, 16, 30)]
         img = Image.new("RGB", (W, H), palettes[(beat_index - 1) % len(palettes)])
 
     draw = ImageDraw.Draw(img)
-
-    # Subtle top & bottom editorial accents
-    draw.rectangle([0, 0, W, 6], fill=(56, 189, 248))
-    draw.rectangle([64, 54, 64 + 8, 118], fill=(56, 189, 248))
 
     def _font(size: int, bold: bool = False):
         candidates = (
@@ -237,32 +236,34 @@ def _render_editorial_card_png(
                 return ImageFont.truetype(c, size)
         return ImageFont.load_default()
 
-    f_tag = _font(22, bold=True)
-    f_topic = _font(44, bold=True)
-    f_cap = _font(32, bold=False)
-    f_meta = _font(18, bold=False)
+    f_tag = _font(18, bold=True)
+    f_cap = _font(30, bold=True)
+    f_meta = _font(16, bold=False)
 
-    # Header tag & progress indicator
-    draw.text((88, 52), tag.upper().replace("_", " "), font=f_tag, fill=(56, 189, 248))
-    draw.text((88, 82), topic.upper()[:42], font=f_meta, fill=(148, 163, 184))
-    draw.text((W - 140, 56), f"{beat_index:02d} / {total_beats:02d}", font=f_tag, fill=(148, 163, 184))
+    # Top-left minimal editorial badge
+    label = tag.upper().replace("_", " ")
+    lb = draw.textbbox((0, 0), label, font=f_tag)
+    lw = lb[2] - lb[0]
+    draw.rounded_rectangle([36, 30, 36 + lw + 28, 66], radius=6, fill=(14, 165, 233))
+    draw.text((50, 37), label, font=f_tag, fill=(255, 255, 255))
 
-    # Centered big caption/script line
-    wrapped = textwrap.wrap(caption, width=40)[:4]
-    y = 250
+    # Top-right subtle brand watermark
+    draw.text((W - 150, 38), "VERIFRAME", font=f_tag, fill=(226, 232, 240))
+
+    # Clean lower-third headline strap (leaves center photo unobstructed)
+    wrapped = textwrap.wrap(caption, width=58)[:2]
+    strap_h = 56 + len(wrapped) * 38
+    y_top = H - strap_h - 32
+    draw.rectangle([36, y_top, 44, H - 32], fill=(56, 189, 248))
+    ty = y_top + 6
     for line in wrapped:
-        bbox = draw.textbbox((0, 0), line, font=f_topic if len(wrapped) <= 2 else f_cap)
-        lw = bbox[2] - bbox[0]
-        lh = bbox[3] - bbox[1]
-        draw.text(((W - lw) // 2, y), line, font=f_topic if len(wrapped) <= 2 else f_cap, fill=(248, 250, 252))
-        y += lh + 22
+        draw.text((60, ty), line, font=f_cap, fill=(248, 250, 252))
+        ty += 38
+    draw.text((60, H - 56), topic.upper()[:48], font=f_meta, fill=(148, 163, 184))
 
-    # Clean subtle source watermark in lower-left instead of duplicate truncated text
-    draw.text((64, H - 42), "VERIFRAME  •  VERIFIED BRIEFING", font=f_meta, fill=(148, 163, 184))
-
-    # Progress bar along very bottom edge
+    # Thin progress line at very bottom
     prog_w = int(W * (beat_index / max(1, total_beats)))
-    draw.rectangle([0, H - 6, prog_w, H], fill=(56, 189, 248))
+    draw.rectangle([0, H - 5, prog_w, H], fill=(56, 189, 248))
 
     out_png.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_png)
@@ -272,9 +273,11 @@ def _render_editorial_card_png(
 def render_upgraded_briefing_mp4(
     run_dir: str = "runs/e2e_upgraded_quantum_valley",
     language: str = "en",
+    cut_duration_sec: float = 3.0,
 ) -> dict:
-    """Render video_dealing.json into a visual 1280x720 MP4 + SRT using Pillow cards, Ken Burns zoompan, edge-tts, and FFmpeg."""
+    """Render video_dealing.json with true 2.5-3.5s multi-cut sub-clips, Ken Burns zoompan, lower-thirds, and edge-tts."""
     import asyncio
+    import math
     import shutil
     import subprocess
 
@@ -301,22 +304,26 @@ def render_upgraded_briefing_mp4(
     beats_dir = out_dir / "upgraded_beats"
     beats_dir.mkdir(parents=True, exist_ok=True)
 
-    # Pick up existing images, or fetch real CC/editorial photos filtered by Vision
+    # Always fetch fresh pool if fewer than 6 images exist
     candidate_imgs = sorted(
         p for p in Path(run_dir).rglob("*")
-        if p.suffix.lower() in (".jpg", ".jpeg", ".png") and "upgraded_beats" not in str(p) and p.stat().st_size > 15000
+        if p.suffix.lower() in (".jpg", ".jpeg", ".png") and "upgraded_beats" not in str(p) and p.stat().st_size > 20000
     )
-    if not candidate_imgs:
+    if len(candidate_imgs) < 6:
         from veriframe.media.image_fetcher import fetch_topic_images
-        candidate_imgs = fetch_topic_images(
+        fetched = fetch_topic_images(
             topic=topic,
-            dest_dir=Path(run_dir) / "output" / "broll",
-            max_images=6,
+            dest_dir=out_dir / "broll",
+            max_images=12,
         )
+        seen = {p.resolve() for p in candidate_imgs}
+        for fp in fetched:
+            if fp.resolve() not in seen:
+                candidate_imgs.append(fp)
 
     async def _tts(text: str, out_mp3: Path) -> None:
         import edge_tts
-        communicate = edge_tts.Communicate(text, voice)
+        communicate = edge_tts.Communicate(text, voice, rate="+6%")
         await communicate.save(str(out_mp3))
 
     def _probe_dur(path: Path) -> float:
@@ -336,10 +343,13 @@ def render_upgraded_briefing_mp4(
     clip_paths = []
     srt_lines = []
     cursor = 0.0
+    img_cursor = 0
+    total_cuts = 0
     has_ffmpeg = shutil.which("ffmpeg") is not None
 
     for idx, beat in enumerate(beats, start=1):
         spoken = str(beat.get("spoken") or "").strip()
+        caption = str(beat.get("caption") or spoken).strip()
         if not spoken:
             continue
         mp3_path = beats_dir / f"beat_{idx:02d}.mp3"
@@ -350,36 +360,72 @@ def render_upgraded_briefing_mp4(
         cursor += dur
 
         if has_ffmpeg:
-            bg_img = candidate_imgs[(idx - 1) % len(candidate_imgs)] if candidate_imgs else None
-            card_png = beats_dir / f"beat_{idx:02d}_card.png"
-            _render_editorial_card_png(
-                out_png=card_png,
-                tag=str(beat.get("tag", "BEAT")),
-                topic=topic,
-                caption=spoken,
-                beat_index=idx,
-                total_beats=len(beats),
-                bg_image_path=bg_img,
+            # Slice beat into true 2.5-3.5s visual sub-clips with distinct photos
+            n_cuts = max(1, math.ceil(dur / cut_duration_sec))
+            sub_dur = dur / n_cuts
+            sub_clips = []
+
+            for c_idx in range(n_cuts):
+                bg_img = candidate_imgs[img_cursor % len(candidate_imgs)] if candidate_imgs else None
+                img_cursor += 1
+                total_cuts += 1
+
+                card_png = beats_dir / f"beat_{idx:02d}_cut_{c_idx + 1:02d}.png"
+                _render_editorial_card_png(
+                    out_png=card_png,
+                    tag=str(beat.get("tag", "BEAT")),
+                    topic=topic,
+                    caption=caption,
+                    beat_index=idx,
+                    total_beats=len(beats),
+                    bg_image_path=bg_img,
+                )
+
+                sub_mp4 = beats_dir / f"beat_{idx:02d}_cut_{c_idx + 1:02d}.mp4"
+                frames = max(24, int(round(sub_dur * 24)))
+                if (total_cuts % 2) == 1:
+                    zp = f"zoompan=z='min(zoom+0.0022,1.12)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24"
+                else:
+                    zp = f"zoompan=z='if(lte(zoom,1.0),1.12,max(1.001,zoom-0.0022))':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24"
+
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y",
+                        "-loop", "1", "-i", str(card_png),
+                        "-vf", zp,
+                        "-t", f"{sub_dur:.3f}",
+                        "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                        str(sub_mp4),
+                    ],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                sub_clips.append(sub_mp4)
+
+            # Concat sub-clips for this beat and mux beat audio
+            sub_list = beats_dir / f"beat_{idx:02d}_concat.txt"
+            sub_list.write_text(
+                "\n".join(f"file '{p.resolve().as_posix()}'" for p in sub_clips),
+                encoding="utf-8",
+            )
+            beat_video = beats_dir / f"beat_{idx:02d}_video.mp4"
+            subprocess.run(
+                ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(sub_list), "-c", "copy", str(beat_video)],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
 
             clip_path = beats_dir / f"beat_{idx:02d}.mp4"
-            frames = max(24, int(round(dur * 24)))
-            if idx % 2 == 1:
-                zp = f"zoompan=z='min(zoom+0.0012,1.08)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24"
-            else:
-                zp = f"zoompan=z='if(lte(zoom,1.0),1.08,max(1.001,zoom-0.0012))':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24"
-
-            cmd = [
-                "ffmpeg", "-y",
-                "-loop", "1", "-i", str(card_png),
-                "-i", str(mp3_path),
-                "-vf", zp,
-                "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
-                "-shortest",
-                str(clip_path),
-            ]
-            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(
+                [
+                    "ffmpeg", "-y",
+                    "-i", str(beat_video),
+                    "-i", str(mp3_path),
+                    "-c:v", "copy",
+                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+                    "-shortest",
+                    str(clip_path),
+                ],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
             clip_paths.append(clip_path)
 
     srt_path = out_dir / "veriframe_upgraded.srt"
@@ -402,6 +448,7 @@ def render_upgraded_briefing_mp4(
         "srt_path": str(srt_path),
         "total_duration_sec": round(cursor, 2),
         "beats_rendered": len(clip_paths),
+        "total_cuts": total_cuts,
         "images_used": len(candidate_imgs),
         "voice": voice,
     }

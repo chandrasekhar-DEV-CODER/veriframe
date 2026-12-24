@@ -11,13 +11,20 @@ HEADERS = {"User-Agent": "VeriframeBot/1.0 (https://github.com/chandrasekhar-DEV
 def fetch_topic_images(
     topic: str,
     dest_dir: str | Path,
-    max_images: int = 6,
+    max_images: int = 12,
     queries: list[str] | None = None,
 ) -> list[Path]:
-    """Fetch free editorial/CC photos from Wikimedia Commons and filter them with verify_image_relevance."""
+    """Fetch diverse CC/editorial photos from Wikimedia Commons and filter strictly via Vision."""
     out_dir = Path(dest_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    search_terms = queries or [topic, "quantum computer", "quantum chip", "Amaravati Andhra Pradesh"]
+    search_terms = queries or [
+        topic,
+        "quantum computer laboratory",
+        "dilution refrigerator quantum",
+        "semiconductor silicon wafer",
+        "Amaravati city Andhra Pradesh",
+        "server room data center",
+    ]
 
     saved: list[Path] = []
     seen_urls: set[str] = set()
@@ -28,7 +35,7 @@ def fetch_topic_images(
         q = urllib.parse.quote(term)
         api_url = (
             "https://commons.wikimedia.org/w/api.php?"
-            f"action=query&generator=search&gsrsearch={q}&gsrnamespace=6&gsrlimit=8"
+            f"action=query&generator=search&gsrsearch={q}&gsrnamespace=6&gsrlimit=10"
             "&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=1280&format=json"
         )
         req = urllib.request.Request(api_url, headers=HEADERS)
@@ -42,6 +49,9 @@ def fetch_topic_images(
         for page in pages.values():
             if len(saved) >= max_images:
                 break
+            title_low = str(page.get("title") or "").lower()
+            if any(b in title_low for b in ("diagram", "chart", "map", "logo", "flag", "coat of arms", "svg", "icon")):
+                continue
             info_list = page.get("imageinfo") or []
             if not info_list:
                 continue
@@ -51,7 +61,7 @@ def fetch_topic_images(
                 continue
             w = int(info.get("width") or 0)
             h = int(info.get("height") or 0)
-            if w < 640 or h < 360:
+            if w < 800 or h < 450:
                 continue
             img_url = str(info.get("thumburl") or info.get("url") or "")
             if not img_url or img_url in seen_urls:
@@ -64,7 +74,7 @@ def fetch_topic_images(
                 ireq = urllib.request.Request(img_url, headers=HEADERS)
                 with urllib.request.urlopen(ireq, timeout=15) as iresp:
                     raw = iresp.read()
-                if len(raw) < 15000:
+                if len(raw) < 25000:
                     continue
                 target.write_bytes(raw)
             except Exception:
