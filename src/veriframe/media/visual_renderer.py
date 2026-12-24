@@ -31,25 +31,25 @@ def _read_max_duration_sec(default: int = 40) -> int:
 
 
 def _trim_to_words(text: str, max_words: int) -> str:
-    import re
-    clean = " ".join(text.split()).strip()
-    sentences = [s.strip() for s in re.split(r"(?<!\b[A-Z])(?<!\bMr)(?<!\bMs)(?<!\bDr)(?<=[.!?])\s+", clean) if s.strip()]
-    if not sentences:
-        return clean
-    kept: list[str] = []
-    used = 0
-    for s in sentences:
-        wc = len(s.split())
-        if used + wc <= max_words:
-            kept.append(s)
-            used += wc
-    if kept:
-        return " ".join(kept)
-    # If every single sentence is over budget, return the shortest complete sentence untouched
-    return min(sentences, key=lambda s: len(s.split()))
-
-
-
+    """Trim text within max_words without leaving dangling titles or single-letter initials."""
+    if not isinstance(text, str) or not text.strip() or max_words <= 0:
+        return ""
+    words = text.split()
+    if len(words) <= max_words:
+        return " ".join(words)
+    abbrevs = {"dr.", "mr.", "mrs.", "ms.", "prof.", "sr.", "jr.", "st.", "sri"}
+    trimmed = words[:max_words]
+    # Backtrack if the last kept word is a dangling initial (e.g. "N.") or known title/abbrev (e.g. "Dr.")
+    while len(trimmed) > 1:
+        last = trimmed[-1].lower()
+        is_single_initial = len(last) == 2 and last[0].isalpha() and last[1] == "."
+        if is_single_initial or last in abbrevs:
+            trimmed.pop()
+        else:
+            break
+    result = " ".join(trimmed).strip()
+    # If trimming clipped right after a title and left nothing else, fall back to the first word
+    return result if result else words[0]
 _STYLE_PROFILES: dict[str, dict[str, str]] = {
     "news": {
         "grade": "eq=contrast=1.06:saturation=1.05:brightness=0.0",

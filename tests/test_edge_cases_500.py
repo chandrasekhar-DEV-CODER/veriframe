@@ -83,7 +83,7 @@ def test_trim_to_words_respects_budget_and_never_corrupts(budget: int, idx: int)
     assert isinstance(out, str)
     assert len(out.strip()) > 0
     # Never split on initials like "N." or "Dr."
-    assert not out.endswith(" N.")
+    assert not out.endswith((" N.", " Dr."))
 
 
 # ---------------------------------------------------------------------------
@@ -211,3 +211,9 @@ def test_claim_categories_and_confidence_bounds(status: str, idx: int) -> None:
     for c in graph.verified_claims:
         assert 0.0 <= c.confidence <= 1.0
         assert c.verification_status in {"VERIFIED", "CONTESTED", "UNCORROBORATED"}
+
+
+@pytest.mark.parametrize("bad_budget", [0, -1, -25])
+def test_trim_to_words_edge_budgets(bad_budget: int) -> None:
+    assert _trim_to_words("Dr. K. Rao launched Quantum Valley.", bad_budget) == ""
+    assert _trim_to_words("", 10) == ""
