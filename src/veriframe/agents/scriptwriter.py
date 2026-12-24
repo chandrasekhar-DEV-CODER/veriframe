@@ -100,3 +100,52 @@ def build_beats_with_fallback(
     if llm_beats:
         return llm_beats
     return fallback_beats
+
+
+def _trim_complete_sentence(text: str, max_chars: int = 220) -> str:
+    """Trim text cleanly at a sentence boundary so voiceover never cuts off mid-sentence."""
+    cleaned = " ".join((text or "").split()).strip()
+    if not cleaned:
+        return ""
+    if len(cleaned) <= max_chars:
+        return cleaned if cleaned[-1] in ".!?" else cleaned + "."
+    window = cleaned[:max_chars]
+    last_end = max(window.rfind(". "), window.rfind("! "), window.rfind("? "))
+    if last_end > 40:
+        return window[: last_end + 1].strip()
+    cut = window.rsplit(" ", 1)[0].strip()
+    return (cut + ".") if cut and cut[-1] not in ".!?" else cut
+
+
+def build_high_retention_beats(topic: str, claims: list[dict], max_beats: int = 4) -> list[dict]:
+    """Build punchy VR Raja / Ajude-style 4-beat documentary script (no robotic 'Welcome to')."""
+    t = (topic or "This development").strip()
+    verified = [c for c in claims if str(c.get("verification_status", "")).upper() == "VERIFIED"]
+    contested = [c for c in claims if str(c.get("verification_status", "")).upper() == "CONTESTED"]
+
+    def _stmt(pool: list[dict], idx: int, fallback: str) -> str:
+        if idx < len(pool) and pool[idx].get("statement"):
+            return _trim_complete_sentence(str(pool[idx]["statement"]))
+        return fallback
+
+    hook_text = (
+        f"Everyone is talking about {t}—but here is what the verified evidence actually shows."
+        if contested
+        else f"Here is the real story behind {t}, stripped of hype and cross-checked across sources."
+    )
+    reveal_text = _stmt(verified or claims, 0, f"Multiple reports now track major developments around {t}.")
+    catch_text = (
+        f"Reality check: {len(contested)} claims are still contested across outlets. "
+        + _stmt(contested, 0, "Independent confirmation is still pending on key numbers.")
+        if contested
+        else _stmt(claims, 1, "Independent sources agree on the core direction, though full timelines remain under watch.")
+    )
+    outro_text = _stmt(claims, 2, f"Watch the official filings and budgets next—that will decide whether {t} delivers.")
+
+    beats = [
+        {"tag": "HOOK", "spoken": _trim_complete_sentence(hook_text), "caption": _trim_complete_sentence(hook_text, 120), "is_presenter": True},
+        {"tag": "REVEAL", "spoken": reveal_text, "caption": _trim_complete_sentence(reveal_text, 120), "is_presenter": False},
+        {"tag": "REALITY_CHECK", "spoken": _trim_complete_sentence(catch_text), "caption": _trim_complete_sentence(catch_text, 120), "is_presenter": False},
+        {"tag": "OUTRO", "spoken": outro_text, "caption": _trim_complete_sentence(outro_text, 120), "is_presenter": True},
+    ]
+    return beats[:max_beats]

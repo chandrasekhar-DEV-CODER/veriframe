@@ -509,3 +509,25 @@ def format_verification_badge(status: str) -> str:
         "UNCORROBORATED": "UNCORROBORATED",
     }
     return mapping.get(normalized, normalized)
+
+
+def plan_fast_cut_segments(total_duration_sec: float, target_cut_sec: float = 3.2) -> list[dict]:
+    """Split a beat into fast 2.5-4.0s visual cuts with alternating Ken Burns motion."""
+    dur = max(0.5, float(total_duration_sec))
+    step = max(2.5, min(4.0, float(target_cut_sec)))
+    segments: list[dict] = []
+    cursor = 0.0
+    idx = 0
+    while cursor < dur - 0.05:
+        seg_dur = min(step, round(dur - cursor, 3))
+        segments.append(
+            {
+                "segment_index": idx + 1,
+                "start_sec": round(cursor, 3),
+                "duration_sec": round(seg_dur, 3),
+                "motion": "zoom_in" if idx % 2 == 0 else "zoom_out",
+            }
+        )
+        cursor += seg_dur
+        idx += 1
+    return segments

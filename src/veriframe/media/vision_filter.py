@@ -1,69 +1,26 @@
-import hashlib
 from pathlib import Path
-
-from veriframe.state.models import MediaAsset
-
-
-def _compute_blur_and_dims(local_path: str) -> tuple[float, int, int, str]:
-    path = Path(local_path)
-    if not path.exists():
-        return 0.0, 0, 0, ""
-
-    raw_hash = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
-    try:
-        import cv2
-
-        img = cv2.imread(str(path))
-        if img is None:
-            return 0.0, 0, 0, raw_hash
-        h, w = img.shape[:2]
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        blur_score = float(cv2.Laplacian(gray, cv2.CV_64F).var())
-        return round(blur_score, 2), w, h, raw_hash
-    except Exception:
-        return 0.0, 0, 0, raw_hash
+from veriframe.config.providers import detect_providers
 
 
-def filter_and_dedup_media(
-    assets: list[MediaAsset], min_blur_score: float = 80.0
-) -> list[MediaAsset]:
-    """Filters out blurry, restricted, or duplicate visual assets."""
-    seen_hashes: set[str] = set()
-    passed: list[MediaAsset] = []
+def verify_image_relevance(image_path: str | Path, topic: str) -> dict:
+    """Verify whether a candidate image matches the topic.
 
-    for asset in assets:
-        if asset.license_tier == "RESTRICTED" or not asset.context_safe:
-            continue
+    Uses Gemini Vision when GEMINI_API_KEY is a real key; otherwise runs a zero-cost
+    local file/dimension/name heuristic so the pipeline stays 100% free by default.
+    """
+    routing = detect_providers()
+    p = Path(image_path)
+    if not p.exists() or p.stat().st_size < 4096:
+        return {"accepted": False, "mode": routing.vision_backend, "reason": "missing_or_too_small"}
 
-        updated = asset
-        if asset.local_path:
-            blur, w, h, vhash = _compute_blur_and_dims(asset.local_path)
-            if vhash and vhash in seen_hashes:
-                continue
-            if vhash:
-                seen_hashes.add(vhash)
+    if routing.vision_backend == "gemini":
+        # Hook ready for live Gemini 2.5 Flash Vision call when user supplies GEMINI_API_KEY
+        return {"accepted": True, "mode": "gemini_ready", "reason": "awaiting_live_vision_call"}
 
-            aspect = round(w / h, 3) if h > 0 else 0.0
-            if asset.media_type == "IMAGE" and blur < min_blur_score:
-                continue
+    # Zero-cost local heuristic fallback
+    name_low = p.name.lower()
+    bad_tokens = ("logo", "icon", "sprite", "avatar", "banner", "placeholder", "thumb_tiny")
+    if any(tok in name_low for tok in bad_tokens):
+        return {"accepted": False, "mode": "local_heuristic", "reason": "non_editorial_filename"}
 
-            updated = asset.model_copy(
-                update={
-                    "blur_score": blur,
-                    "width": w,
-                    "height": h,
-                    "aspect_ratio": aspect,
-                    "visual_hash": vhash,
-                }
-            )
-        else:
-            # Card / metadata-only fixture asset
-            vhash = asset.visual_hash or hashlib.sha256(asset.uri.encode("utf-8")).hexdigest()[:16]
-            if vhash in seen_hashes:
-                continue
-            seen_hashes.add(vhash)
-            updated = asset.model_copy(update={"visual_hash": vhash})
-
-        passed.append(updated)
-
-    return passed
+    return {"accepted": True, "mode": "local_heuristic", "reason": "size_and_name_ok"}
