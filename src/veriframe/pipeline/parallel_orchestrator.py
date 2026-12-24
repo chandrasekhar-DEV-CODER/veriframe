@@ -249,12 +249,8 @@ def _render_editorial_card_png(
         draw.text(((W - lw) // 2, y), line, font=f_topic if len(wrapped) <= 2 else f_cap, fill=(248, 250, 252))
         y += lh + 22
 
-    # Bottom caption pill bar
-    draw.rounded_rectangle([90, H - 108, W - 90, H - 46], radius=12, fill=(15, 23, 42))
-    short_cap = (caption[:78] + "...") if len(caption) > 81 else caption
-    cb = draw.textbbox((0, 0), short_cap, font=f_meta)
-    cw = cb[2] - cb[0]
-    draw.text(((W - cw) // 2, H - 88), short_cap, font=f_meta, fill=(226, 232, 240))
+    # Clean subtle source watermark in lower-left instead of duplicate truncated text
+    draw.text((64, H - 42), "VERIFRAME  •  VERIFIED BRIEFING", font=f_meta, fill=(148, 163, 184))
 
     # Progress bar along very bottom edge
     prog_w = int(W * (beat_index / max(1, total_beats)))
@@ -297,11 +293,18 @@ def render_upgraded_briefing_mp4(
     beats_dir = out_dir / "upgraded_beats"
     beats_dir.mkdir(parents=True, exist_ok=True)
 
-    # Pick up any existing scraped images in the run directory if available
+    # Pick up existing images, or fetch real CC/editorial photos filtered by Vision
     candidate_imgs = sorted(
         p for p in Path(run_dir).rglob("*")
         if p.suffix.lower() in (".jpg", ".jpeg", ".png") and "upgraded_beats" not in str(p) and p.stat().st_size > 15000
     )
+    if not candidate_imgs:
+        from veriframe.media.image_fetcher import fetch_topic_images
+        candidate_imgs = fetch_topic_images(
+            topic=topic,
+            dest_dir=Path(run_dir) / "output" / "broll",
+            max_images=6,
+        )
 
     async def _tts(text: str, out_mp3: Path) -> None:
         import edge_tts
