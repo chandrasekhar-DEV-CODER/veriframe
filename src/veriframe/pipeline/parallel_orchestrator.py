@@ -142,14 +142,22 @@ def run_upgraded_briefing(
     from veriframe.agents.scriptwriter import build_high_retention_beats
     from veriframe.media.visual_renderer import plan_fast_cut_segments
 
-    scraper = web_scraper_fn or (lambda _t: [])
+    if web_scraper_fn is None:
+        from veriframe.agents.web_research import live_web_research
+        scraper = live_web_research
+    else:
+        scraper = web_scraper_fn
     ingested = run_parallel_dual_ingestion(topic=topic, web_scraper_fn=scraper, language=language, max_feeds=20)
     extracted_claims = []
     for tree in ingested["all_source_trees"]:
         for item in tree.get("items", []):
             title = str(item.get("title") or "").strip()
             summary = str(item.get("summary") or "").strip()
-            stmt = title if len(title) > 25 else summary
+            source_label = str(item.get("source") or tree.get("source_tree_id") or "web")
+            if title and summary and summary.lower() != title.lower():
+                stmt = f"{title} — {summary[:280]} (source: {source_label})"
+            else:
+                stmt = f"{title or summary[:280]} (source: {source_label})"
             if stmt:
                 extracted_claims.append({
                     "statement": stmt,
