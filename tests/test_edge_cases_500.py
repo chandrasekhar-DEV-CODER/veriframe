@@ -151,6 +151,7 @@ def test_source_tree_and_graph_roundtrip(tmp_path: Path, n_lines: int, status: s
         media=[
             MediaItem(
                 media_type="image",
+                source_url=f"https://example.org/img_{n_lines}.jpg",
                 local_path=str(tmp_path / f"img_{n_lines}.jpg"),
                 relevance_score=0.75,
             )
