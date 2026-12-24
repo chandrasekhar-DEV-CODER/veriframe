@@ -175,3 +175,117 @@ def run_upgraded_briefing(
         "top_context_path": top_path,
         "video_dealing_path": deal_path,
     }
+
+
+def render_upgraded_briefing_mp4(
+    run_dir: str = "runs/e2e_upgraded_quantum_valley",
+    language: str = "en",
+) -> dict:
+    """Render video_dealing.json into a fast-cut 1280x720 MP4 + SRT using edge-tts and FFmpeg."""
+    import asyncio
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    out_dir = Path(run_dir) / "output"
+    deal_path = out_dir / "video_dealing.json"
+    if not deal_path.exists():
+        raise FileNotFoundError(f"Missing {deal_path}; run run_upgraded_briefing first.")
+
+    deal = json.loads(deal_path.read_text(encoding="utf-8"))
+    beats = deal.get("script_beats", [])
+    if not beats:
+        raise ValueError("video_dealing.json has no script_beats.")
+
+    voice_map = {
+        "te": "te-IN-ShrutiNeural",
+        "hi": "hi-IN-SwaraNeural",
+        "ta": "ta-IN-PallaviNeural",
+        "kn": "kn-IN-SapnaNeural",
+        "ml": "ml-IN-SobhanaNeural",
+        "en": "en-IN-NeerjaNeural",
+    }
+    voice = voice_map.get((language or "en").lower(), voice_map["en"])
+    beats_dir = out_dir / "upgraded_beats"
+    beats_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Generate audio per beat using edge-tts
+    async def _tts(text: str, out_mp3: Path) -> None:
+        import edge_tts
+        communicate = edge_tts.Communicate(text, voice)
+        await communicate.save(str(out_mp3))
+
+    def _probe_dur(path: Path) -> float:
+        res = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+            capture_output=True, text=True, check=True,
+        )
+        return max(1.5, float(res.stdout.strip() or "4.0"))
+
+    def _fmt_srt_time(sec: float) -> str:
+        ms = int(round((sec % 1) * 1000))
+        s = int(sec) % 60
+        m = (int(sec) // 60) % 60
+        h = int(sec) // 3600
+        return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+    clip_paths = []
+    srt_lines = []
+    cursor = 0.0
+    has_ffmpeg = shutil.which("ffmpeg") is not None
+
+    for idx, beat in enumerate(beats, start=1):
+        spoken = str(beat.get("spoken") or "").strip()
+        if not spoken:
+            continue
+        mp3_path = beats_dir / f"beat_{idx:02d}.mp3"
+        asyncio.run(_tts(spoken, mp3_path))
+        dur = _probe_dur(mp3_path)
+
+        srt_lines.append(f"{idx}\n{_fmt_srt_time(cursor)} --> {_fmt_srt_time(cursor + dur)}\n{spoken}\n")
+        cursor += dur
+
+        if has_ffmpeg:
+            # Build a dark minimalist beat clip with subtle motion matching alternating cut direction
+            clip_path = beats_dir / f"beat_{idx:02d}.mp4"
+            color = "0x0f172a" if idx % 2 == 1 else "0x111827"
+            safe_txt = f"[{beat.get('tag', 'BEAT')}]".replace("'", "")
+            vf = (
+                f"drawbox=x=60:y=60:w=1160:h=600:color=white@0.06:t=2,"
+                f"drawtext=text='{safe_txt}':fontcolor=0x38bdf8:fontsize=28:x=96:y=100"
+            )
+            cmd = [
+                "ffmpeg", "-y",
+                "-f", "lavfi", "-i", f"color=c={color}:s=1280x720:d={dur:.2f}:r=24",
+                "-i", str(mp3_path),
+                "-vf", vf,
+                "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+                "-shortest",
+                str(clip_path),
+            ]
+            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            clip_paths.append(clip_path)
+
+    srt_path = out_dir / "veriframe_upgraded.srt"
+    srt_path.write_text("\n".join(srt_lines), encoding="utf-8")
+
+    mp4_path = out_dir / "veriframe_upgraded.mp4"
+    if has_ffmpeg and clip_paths:
+        concat_file = beats_dir / "concat.txt"
+        concat_file.write_text(
+            "\n".join(f"file '{p.resolve().as_posix()}'" for p in clip_paths),
+            encoding="utf-8",
+        )
+        subprocess.run(
+            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(mp4_path)],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+    return {
+        "mp4_path": str(mp4_path) if mp4_path.exists() else None,
+        "srt_path": str(srt_path),
+        "total_duration_sec": round(cursor, 2),
+        "beats_rendered": len(clip_paths),
+        "voice": voice,
+    }
