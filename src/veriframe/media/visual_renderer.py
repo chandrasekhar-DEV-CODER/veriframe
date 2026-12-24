@@ -49,6 +49,48 @@ def _trim_to_words(text: str, max_words: int) -> str:
     return min(sentences, key=lambda s: len(s.split()))
 
 
+
+_STYLE_PROFILES: dict[str, dict[str, str]] = {
+    "news": {
+        "grade": "eq=contrast=1.06:saturation=1.05:brightness=0.0",
+        "bar_bg": "0x0B0F19@0.82",
+        "accent": "0xD9381E@0.95",
+        "presenter_accent": "0xD9381E@0.95",
+        "top_color": "0xF59E0B",
+        "bot_color": "white",
+    },
+    "2d_cartoon": {
+        "grade": "eq=contrast=1.18:saturation=1.55:brightness=0.02,unsharp=5:5:1.1:5:5:0.0",
+        "bar_bg": "0x1E293B@0.88",
+        "accent": "0x14B8A6@0.95",
+        "presenter_accent": "0xF97316@0.95",
+        "top_color": "0xFDE047",
+        "bot_color": "0xF8FAFC",
+    },
+    "3d_stylized": {
+        "grade": "eq=contrast=1.15:saturation=1.22:brightness=0.01,vignette=PI/6",
+        "bar_bg": "0x0F172A@0.84",
+        "accent": "0x38BDF8@0.95",
+        "presenter_accent": "0x818CF8@0.95",
+        "top_color": "0x38BDF8",
+        "bot_color": "white",
+    },
+    "historic": {
+        "grade": "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131,eq=contrast=1.08:brightness=-0.02,vignette=PI/4",
+        "bar_bg": "0x292524@0.86",
+        "accent": "0xB45309@0.95",
+        "presenter_accent": "0xD97706@0.95",
+        "top_color": "0xFCD34D",
+        "bot_color": "0xFEF3C7",
+    },
+}
+
+
+def _get_style_profile(style_preset: str) -> dict[str, str]:
+    key = (style_preset or "news").strip().lower()
+    return _STYLE_PROFILES.get(key, _STYLE_PROFILES["news"])
+
+
 def _ffmpeg_bin() -> str | None:
     exe = shutil.which("ffmpeg")
     if exe:
@@ -131,6 +173,7 @@ def _render_video_beat(
     label_bottom: str,
     out_mp4: Path,
     is_presenter: bool = False,
+    style_preset: str = "news",
 ) -> Path:
     ff = _ffmpeg_bin()
     if not ff:
@@ -142,21 +185,23 @@ def _render_video_beat(
 
     t_top = _escape_drawtext(label_top)
     t_bot = _escape_drawtext(label_bottom)
-    badge_color = "0xD9381E@0.92" if is_presenter else "0x111827@0.82"
+    prof = _get_style_profile(style_preset)
+    badge_color = prof["presenter_accent"] if is_presenter else prof["accent"]
 
     vf_parts = [
         "scale=1280:720:force_original_aspect_ratio=increase",
         "crop=1280:720",
+        prof["grade"],
         "format=yuv420p",
-        "drawbox=x=36:y=588:w=1208:h=96:color=0x0B0F19@0.78:t=fill",
+        f"drawbox=x=36:y=588:w=1208:h=96:color={prof['bar_bg']}:t=fill",
         f"drawbox=x=36:y=588:w=10:h=96:color={badge_color}:t=fill",
     ]
     if font_arg:
         vf_parts.append(
-            f"drawtext=fontfile='{font_arg}':text='{t_top}':x=64:y=602:fontsize=20:fontcolor=0xF59E0B"
+            f"drawtext=fontfile='{font_arg}':text='{t_top}':x=64:y=602:fontsize=20:fontcolor={prof['top_color']}"
         )
         vf_parts.append(
-            f"drawtext=fontfile='{font_arg}':text='{t_bot}':x=64:y=634:fontsize=28:fontcolor=white"
+            f"drawtext=fontfile='{font_arg}':text='{t_bot}':x=64:y=634:fontsize=28:fontcolor={prof['bot_color']}"
         )
     vf = ",".join(vf_parts)
 
@@ -189,6 +234,7 @@ def _render_image_beat(
     label_bottom: str,
     out_mp4: Path,
     is_presenter: bool = False,
+    style_preset: str = "news",
 ) -> Path:
     ff = _ffmpeg_bin()
     if not ff:
@@ -201,26 +247,26 @@ def _render_image_beat(
 
     t_top = _escape_drawtext(label_top)
     t_bot = _escape_drawtext(label_bottom)
-    badge_color = "0xD9381E@0.92" if is_presenter else "0x111827@0.82"
+    prof = _get_style_profile(style_preset)
+    badge_color = prof["presenter_accent"] if is_presenter else prof["accent"]
 
     vf_parts = []
     if has_img and image_path is not None:
         vf_parts.append(
             "scale=1280:720:force_original_aspect_ratio=increase,"
-            "crop=1280:720,"
-            "format=yuv420p"
+            f"crop=1280:720,{prof['grade']},format=yuv420p"
         )
     else:
-        vf_parts.append("format=yuv420p")
+        vf_parts.append(f"{prof['grade']},format=yuv420p")
 
-    vf_parts.append("drawbox=x=36:y=588:w=1208:h=96:color=0x0B0F19@0.78:t=fill")
+    vf_parts.append(f"drawbox=x=36:y=588:w=1208:h=96:color={prof['bar_bg']}:t=fill")
     vf_parts.append(f"drawbox=x=36:y=588:w=10:h=96:color={badge_color}:t=fill")
     if font_arg:
         vf_parts.append(
-            f"drawtext=fontfile='{font_arg}':text='{t_top}':x=64:y=602:fontsize=20:fontcolor=0xF59E0B"
+            f"drawtext=fontfile='{font_arg}':text='{t_top}':x=64:y=602:fontsize=20:fontcolor={prof['top_color']}"
         )
         vf_parts.append(
-            f"drawtext=fontfile='{font_arg}':text='{t_bot}':x=64:y=634:fontsize=28:fontcolor=white"
+            f"drawtext=fontfile='{font_arg}':text='{t_bot}':x=64:y=634:fontsize=28:fontcolor={prof['bot_color']}"
         )
     vf = ",".join(vf_parts)
 
@@ -264,9 +310,14 @@ def render_evidence_video(
         if t.status != "OK":
             continue
         for m in t.media:
-            p = Path(m.local_path)
-            if m.media_type == "image" and _is_valid_image(p) and m.relevance_score >= 0:
-                scored_pool.append((m.relevance_score, t.domain, p))
+            m_type = m.get("media_type") if isinstance(m, dict) else m.media_type
+            m_local = m.get("local_path") if isinstance(m, dict) else m.local_path
+            m_score = m.get("relevance_score", 0.0) if isinstance(m, dict) else m.relevance_score
+            if not m_local:
+                continue
+            p = Path(m_local)
+            if m_type == "image" and _is_valid_image(p) and (m_score or 0.0) >= 0:
+                scored_pool.append((float(m_score or 0.0), t.domain, p))
     scored_pool.sort(key=lambda x: x[0], reverse=True)
     visual_pool = [(dom, p) for _, dom, p in scored_pool]
     video_pool: list[tuple[str, Path]] = []
@@ -274,8 +325,12 @@ def render_evidence_video(
         if t.status != "OK":
             continue
         for m in t.media:
-            p = Path(m.local_path)
-            if m.media_type == "video" and _is_valid_video(p):
+            m_type = m.get("media_type") if isinstance(m, dict) else m.media_type
+            m_local = m.get("local_path") if isinstance(m, dict) else m.local_path
+            if not m_local:
+                continue
+            p = Path(m_local)
+            if m_type == "video" and _is_valid_video(p):
                 video_pool.append((t.domain, p))
 
     clean_claims = [
@@ -380,6 +435,7 @@ def render_evidence_video(
                     label_bottom=b["caption"],
                     out_mp4=beat_mp4,
                     is_presenter=False,
+                    style_preset=plan.style_preset,
                 )
                 used_video = True
             except Exception:
@@ -399,6 +455,7 @@ def render_evidence_video(
                 label_bottom=b["caption"],
                 out_mp4=beat_mp4,
                 is_presenter=b["is_presenter"],
+                style_preset=plan.style_preset,
             )
         beat_mp4s.append(beat_mp4)
 
