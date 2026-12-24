@@ -97,6 +97,7 @@ RESEARCH DOSSIER:
         "mode": "gemini_deep_script" if getattr(routing, "llm_backend", "") == "gemini" else "local_dossier_script",
         "sources_analyzed": dossier.get("sources_analyzed", 0),
         "beats": beats,
+        "script_beats": beats,
     }
     if out_path:
         p = Path(out_path)
