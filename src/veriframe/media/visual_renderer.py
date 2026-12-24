@@ -33,7 +33,7 @@ def _read_max_duration_sec(default: int = 40) -> int:
 def _trim_to_words(text: str, max_words: int) -> str:
     import re
     clean = " ".join(text.split()).strip()
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
+    sentences = [s.strip() for s in re.split(r"(?<!\b[A-Z])(?<!\bMr)(?<!\bMs)(?<!\bDr)(?<=[.!?])\s+", clean) if s.strip()]
     if not sentences:
         return clean
     kept: list[str] = []
@@ -111,6 +111,75 @@ def _escape_drawtext(txt: str) -> str:
         .replace('"', "")
         .replace("%", "%%")[:72]
     )
+
+
+
+def _is_valid_video(path: Path | None) -> bool:
+    if not path or not path.exists() or path.stat().st_size < 50_000:
+        return False
+    header = path.read_bytes()[:16]
+    # MP4 / MOV / MKV / WebM magic bytes
+    if b"ftyp" in header or header.startswith(b"\x1a\x45\xdf\xa3"):
+        return True
+    return False
+
+
+def _render_video_beat(
+    video_path: Path,
+    audio_path: Path,
+    label_top: str,
+    label_bottom: str,
+    out_mp4: Path,
+    is_presenter: bool = False,
+) -> Path:
+    ff = _ffmpeg_bin()
+    if not ff:
+        raise RuntimeError("FFmpeg not found. Install ffmpeg or imageio-ffmpeg.")
+
+    dur = max(2.5, measure_audio_duration(audio_path))
+    fps = 24
+    font_arg = _find_font_file()
+
+    t_top = _escape_drawtext(label_top)
+    t_bot = _escape_drawtext(label_bottom)
+    badge_color = "0xD9381E@0.92" if is_presenter else "0x111827@0.82"
+
+    vf_parts = [
+        "scale=1280:720:force_original_aspect_ratio=increase",
+        "crop=1280:720",
+        "format=yuv420p",
+        "drawbox=x=36:y=588:w=1208:h=96:color=0x0B0F19@0.78:t=fill",
+        f"drawbox=x=36:y=588:w=10:h=96:color={badge_color}:t=fill",
+    ]
+    if font_arg:
+        vf_parts.append(
+            f"drawtext=fontfile='{font_arg}':text='{t_top}':x=64:y=602:fontsize=20:fontcolor=0xF59E0B"
+        )
+        vf_parts.append(
+            f"drawtext=fontfile='{font_arg}':text='{t_bot}':x=64:y=634:fontsize=28:fontcolor=white"
+        )
+    vf = ",".join(vf_parts)
+
+    cmd = [
+        ff, "-y",
+        "-stream_loop", "-1",
+        "-i", str(video_path),
+        "-i", str(audio_path),
+        "-map", "0:v:0",
+        "-map", "1:a:0",
+        "-vf", vf,
+        "-t", str(dur),
+        "-r", str(fps),
+        "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "128k",
+        "-shortest",
+        str(out_mp4),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    if res.returncode != 0:
+        err_tail = "\n".join((res.stderr or "").splitlines()[-20:])
+        raise RuntimeError(f"FFmpeg video beat render failed ({res.returncode}):\n{err_tail}")
+    return out_mp4
 
 
 def _render_image_beat(
@@ -200,6 +269,14 @@ def render_evidence_video(
                 scored_pool.append((m.relevance_score, t.domain, p))
     scored_pool.sort(key=lambda x: x[0], reverse=True)
     visual_pool = [(dom, p) for _, dom, p in scored_pool]
+    video_pool: list[tuple[str, Path]] = []
+    for t in graph.source_trees:
+        if t.status != "OK":
+            continue
+        for m in t.media:
+            p = Path(m.local_path)
+            if m.media_type == "video" and _is_valid_video(p):
+                video_pool.append((t.domain, p))
 
     clean_claims = [
         c.statement
@@ -291,20 +368,38 @@ def render_evidence_video(
         mix_narration_ambience_sfx(raw_wav, mix_wav)
         dur = max(2.5, measure_audio_duration(mix_wav))
 
-        img_path: Path | None = None
-        if visual_pool:
-            src_dom, img_path = visual_pool[idx % len(visual_pool)]
-            if not b["is_presenter"]:
-                b["tag"] = f"{b['tag']} | {src_dom}"
+        used_video = False
+        if not b["is_presenter"] and video_pool:
+            src_dom, vid_path = video_pool[idx % len(video_pool)]
+            b["tag"] = f"{b['tag']} | CLIP: {src_dom}"
+            try:
+                _render_video_beat(
+                    video_path=vid_path,
+                    audio_path=mix_wav,
+                    label_top=b["tag"],
+                    label_bottom=b["caption"],
+                    out_mp4=beat_mp4,
+                    is_presenter=False,
+                )
+                used_video = True
+            except Exception:
+                used_video = False
 
-        _render_image_beat(
-            image_path=img_path,
-            audio_path=mix_wav,
-            label_top=b["tag"],
-            label_bottom=b["caption"],
-            out_mp4=beat_mp4,
-            is_presenter=b["is_presenter"],
-        )
+        if not used_video:
+            img_path: Path | None = None
+            if visual_pool:
+                src_dom, img_path = visual_pool[idx % len(visual_pool)]
+                if not b["is_presenter"]:
+                    b["tag"] = f"{b['tag']} | {src_dom}"
+
+            _render_image_beat(
+                image_path=img_path,
+                audio_path=mix_wav,
+                label_top=b["tag"],
+                label_bottom=b["caption"],
+                out_mp4=beat_mp4,
+                is_presenter=b["is_presenter"],
+            )
         beat_mp4s.append(beat_mp4)
 
         srt_lines.append(
