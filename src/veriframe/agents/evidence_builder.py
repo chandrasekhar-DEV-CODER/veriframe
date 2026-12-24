@@ -164,9 +164,10 @@ def build_unified_evidence_graph(
     enriched = [enrich_source_tree(t, plan) for t in source_trees]
 
     kw_pool: list[str] = []
+    junk_kw = {"chief", "minister", "official", "published", "updated", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}
     for t in enriched:
         for kw in t.keywords:
-            if kw.lower() not in {x.lower() for x in kw_pool}:
+            if kw.lower() not in {x.lower() for x in kw_pool} and kw.lower() not in junk_kw:
                 kw_pool.append(kw)
     top_kw = " ".join(kw_pool[:4]) if kw_pool else topic
     expanded_queries = [
@@ -221,6 +222,7 @@ def build_unified_evidence_graph(
             )
         )
 
+    verified_claims = _mark_contested_claims(verified_claims)
     verified_claims.sort(key=lambda c: c.confidence, reverse=True)
 
     return UnifiedEvidenceGraph(
@@ -230,3 +232,71 @@ def build_unified_evidence_graph(
         verified_claims=verified_claims[:20],
         expanded_search_queries=expanded_queries,
     )
+
+
+def _extract_numeric_tokens(text: str) -> set[str]:
+    low = text.lower()
+    nums = set(re.findall(r"(?:₹|\$|rs\.?\s*)?\d+(?:\.\d+)?\s*(?:crore|lakh|billion|million|qubit|%|usd|inr)?", low))
+    return {n.strip() for n in nums if any(ch.isdigit() for ch in n) and len(n.strip()) >= 1}
+
+
+def _mark_contested_claims(claims: list[VerifiedClaimNode]) -> list[VerifiedClaimNode]:
+    """Flag claims across different domains that share keywords/category but disagree on numbers."""
+    for i in range(len(claims)):
+        a = claims[i]
+        a_nums = _extract_numeric_tokens(a.statement)
+        if not a_nums:
+            continue
+        a_words = {w.lower() for w in re.findall(r"[A-Za-z]{5,}", a.statement)}
+        for j in range(i + 1, len(claims)):
+            b = claims[j]
+            if a.category != b.category:
+                continue
+            if set(a.supporting_source_ids) & set(b.supporting_source_ids):
+                continue
+            b_nums = _extract_numeric_tokens(b.statement)
+            if not b_nums or a_nums == b_nums:
+                continue
+            b_words = {w.lower() for w in re.findall(r"[A-Za-z]{5,}", b.statement)}
+            if len(a_words & b_words) >= 3:
+                a.verification_status = "CONTESTED"
+                b.verification_status = "CONTESTED"
+                a.confidence = min(a.confidence, 0.58)
+                b.confidence = min(b.confidence, 0.58)
+    return claims
+
+
+def build_two_pass_evidence_graph(
+    topic: str,
+    temp_evidence_dir,
+    plan: BackendPlan,
+    max_sources_pass1: int = 12,
+    max_sources_pass2: int = 8,
+    max_child_links_per_source: int = 2,
+    motto: str | None = None,
+) -> UnifiedEvidenceGraph:
+    from veriframe.agents.deep_crawler import crawl_sources_to_temp_evidence
+
+    pass1_trees = crawl_sources_to_temp_evidence(
+        topic,
+        temp_evidence_dir,
+        max_sources=max_sources_pass1,
+        max_child_links_per_source=max_child_links_per_source,
+    )
+    pass1_graph = build_unified_evidence_graph(topic, pass1_trees, plan, motto=motto)
+
+    seen_urls = {t.final_url for t in pass1_trees if t.final_url}
+    pass2_trees = crawl_sources_to_temp_evidence(
+        topic,
+        temp_evidence_dir / "pass2",
+        max_sources=max_sources_pass2,
+        max_child_links_per_source=1,
+        extra_queries=pass1_graph.expanded_search_queries[:3],
+    )
+    merged = list(pass1_trees)
+    for t in pass2_trees:
+        if t.final_url and t.final_url not in seen_urls:
+            seen_urls.add(t.final_url)
+            merged.append(t)
+
+    return build_unified_evidence_graph(topic, merged, plan, motto=motto)
