@@ -73,3 +73,42 @@ def run_veriframe_pipeline(
     telemetry_path = out_dir / "telemetry.json"
     telemetry_path.write_text(json.dumps(telemetry, indent=2), encoding="utf-8")
     return telemetry
+
+
+
+def run_upgraded_briefing(
+    topic: str,
+    run_dir: str = "runs/upgraded_briefing",
+    language: str = "en",
+    style_preset: str = "news",
+    web_scraper_fn=None,
+) -> dict:
+    """Execute parallel dual ingestion -> high-retention beats -> fast-cut plan -> parallel persistence."""
+    from veriframe.agents.scriptwriter import build_high_retention_beats
+    from veriframe.media.visual_renderer import plan_fast_cut_segments
+    from veriframe.pipeline.parallel_orchestrator import (
+        persist_top_context_and_video_dealing,
+        run_parallel_dual_ingestion,
+    )
+
+    scraper = web_scraper_fn or (lambda _t: [])
+    ingested = run_parallel_dual_ingestion(topic=topic, web_scraper_fn=scraper, language=language, max_feeds=20)
+    beats = build_high_retention_beats(topic=topic, claims=[], max_beats=4)
+    for b in beats:
+        b["cuts"] = plan_fast_cut_segments(total_duration_sec=8.0, target_cut_sec=3.0)
+
+    top_path, deal_path = persist_top_context_and_video_dealing(
+        run_dir=run_dir,
+        topic=topic,
+        all_source_trees=ingested["all_source_trees"],
+        script_payload={"beats": beats},
+        style_preset=style_preset,
+    )
+    return {
+        "topic": topic,
+        "run_dir": str(run_dir),
+        "feeds_polled": ingested["feeds_polled"],
+        "beats_count": len(beats),
+        "top_context_path": top_path,
+        "video_dealing_path": deal_path,
+    }

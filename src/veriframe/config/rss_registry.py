@@ -87,3 +87,38 @@ def select_feeds_for_request(
             seen.add(f.url)
             uniq.append(f)
     return uniq[:max_feeds]
+
+
+def load_extended_feeds(catalog_file: str = "config/rss_feeds_catalog.json") -> list[RSSFeed]:
+    """Load additional RSSFeed entries from JSON catalog if present (supports 200+ feeds)."""
+    import json
+    from pathlib import Path
+
+    p = Path(catalog_file)
+    if not p.exists():
+        return list(RSS_FEEDS)
+    try:
+        rows = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return list(RSS_FEEDS)
+
+    merged: list[RSSFeed] = list(RSS_FEEDS)
+    seen_urls = {f.url for f in merged}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or not row.get("url"):
+            continue
+        url = str(row["url"]).strip()
+        if url in seen_urls:
+            continue
+        seen_urls.add(url)
+        merged.append(
+            RSSFeed(
+                name=str(row.get("name") or url),
+                url=url,
+                language=str(row.get("language") or "en").lower(),
+                region=str(row.get("region") or "IN").upper(),
+                category=str(row.get("category") or "general").lower(),
+                credibility=float(row.get("credibility") or 0.82),
+            )
+        )
+    return merged

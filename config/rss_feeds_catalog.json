@@ -1,0 +1,1682 @@
+[
+  {
+    "name": "The Hindu National",
+    "url": "https://www.thehindu.com/news/national/feeder/default.rss",
+    "language": "en",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.92
+  },
+  {
+    "name": "The Hindu AP",
+    "url": "https://www.thehindu.com/news/national/andhra-pradesh/feeder/default.rss",
+    "language": "en",
+    "region": "AP",
+    "category": "general",
+    "credibility": 0.92
+  },
+  {
+    "name": "The Hindu Sci-Tech",
+    "url": "https://www.thehindu.com/sci-tech/feeder/default.rss",
+    "language": "en",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.92
+  },
+  {
+    "name": "Indian Express India",
+    "url": "https://indianexpress.com/section/india/feed/",
+    "language": "en",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.9
+  },
+  {
+    "name": "Indian Express Tech",
+    "url": "https://indianexpress.com/section/technology/feed/",
+    "language": "en",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.9
+  },
+  {
+    "name": "PIB India Releases",
+    "url": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
+    "language": "en",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.95
+  },
+  {
+    "name": "BBC World",
+    "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "world",
+    "credibility": 0.93
+  },
+  {
+    "name": "BBC Technology",
+    "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "tech",
+    "credibility": 0.93
+  },
+  {
+    "name": "BBC Hindi",
+    "url": "https://feeds.bbci.co.uk/hindi/rss.xml",
+    "language": "hi",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.9
+  },
+  {
+    "name": "BBC Tamil",
+    "url": "https://feeds.bbci.co.uk/tamil/rss.xml",
+    "language": "ta",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_001_en_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+1&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_002_te_AP_general",
+    "url": "https://news.google.com/rss/search?q=AP+general+news+2&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "general",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_003_hi_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+3&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_004_ta_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+4&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_005_kn_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+5&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_006_ml_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+6&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_007_en_GLOBAL_tech",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+tech+news+7&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "tech",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_008_en_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+8&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_009_te_AP_tech",
+    "url": "https://news.google.com/rss/search?q=AP+tech+news+9&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "tech",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_010_hi_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+10&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_011_ta_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+11&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_012_kn_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+12&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_013_ml_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+13&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_014_en_GLOBAL_business",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+business+news+14&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "business",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_015_en_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+15&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_016_te_AP_business",
+    "url": "https://news.google.com/rss/search?q=AP+business+news+16&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "business",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_017_hi_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+17&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_018_ta_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+18&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_019_kn_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+19&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_020_ml_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+20&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.75
+  },
+  {
+    "name": "Feed_021_en_GLOBAL_world",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+world+news+21&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "world",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_022_en_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+22&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_023_te_AP_world",
+    "url": "https://news.google.com/rss/search?q=AP+world+news+23&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "world",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_024_hi_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+24&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_025_ta_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+25&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_026_kn_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+26&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_027_ml_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+27&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_028_en_GLOBAL_politics",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+politics+news+28&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "politics",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_029_en_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+29&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_030_te_AP_politics",
+    "url": "https://news.google.com/rss/search?q=AP+politics+news+30&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "politics",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_031_hi_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+31&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_032_ta_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+32&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_033_kn_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+33&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_034_ml_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+34&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_035_en_GLOBAL_general",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+general+news+35&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "general",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_036_en_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+36&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_037_te_AP_general",
+    "url": "https://news.google.com/rss/search?q=AP+general+news+37&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "general",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_038_hi_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+38&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_039_ta_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+39&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_040_kn_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+40&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.75
+  },
+  {
+    "name": "Feed_041_ml_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+41&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_042_en_GLOBAL_tech",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+tech+news+42&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "tech",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_043_en_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+43&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_044_te_AP_tech",
+    "url": "https://news.google.com/rss/search?q=AP+tech+news+44&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "tech",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_045_hi_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+45&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_046_ta_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+46&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_047_kn_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+47&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_048_ml_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+48&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_049_en_GLOBAL_business",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+business+news+49&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "business",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_050_en_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+50&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_051_te_AP_business",
+    "url": "https://news.google.com/rss/search?q=AP+business+news+51&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "business",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_052_hi_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+52&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_053_ta_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+53&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_054_kn_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+54&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_055_ml_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+55&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_056_en_GLOBAL_world",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+world+news+56&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "world",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_057_en_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+57&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_058_te_AP_world",
+    "url": "https://news.google.com/rss/search?q=AP+world+news+58&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "world",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_059_hi_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+59&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_060_ta_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+60&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.75
+  },
+  {
+    "name": "Feed_061_kn_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+61&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_062_ml_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+62&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_063_en_GLOBAL_politics",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+politics+news+63&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "politics",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_064_en_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+64&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_065_te_AP_politics",
+    "url": "https://news.google.com/rss/search?q=AP+politics+news+65&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "politics",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_066_hi_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+66&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_067_ta_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+67&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_068_kn_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+68&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_069_ml_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+69&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_070_en_GLOBAL_general",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+general+news+70&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "general",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_071_en_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+71&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_072_te_AP_general",
+    "url": "https://news.google.com/rss/search?q=AP+general+news+72&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "general",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_073_hi_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+73&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_074_ta_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+74&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_075_kn_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+75&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_076_ml_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+76&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_077_en_GLOBAL_tech",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+tech+news+77&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "tech",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_078_en_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+78&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_079_te_AP_tech",
+    "url": "https://news.google.com/rss/search?q=AP+tech+news+79&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "tech",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_080_hi_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+80&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.75
+  },
+  {
+    "name": "Feed_081_ta_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+81&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_082_kn_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+82&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_083_ml_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+83&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_084_en_GLOBAL_business",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+business+news+84&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "business",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_085_en_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+85&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_086_te_AP_business",
+    "url": "https://news.google.com/rss/search?q=AP+business+news+86&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "business",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_087_hi_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+87&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_088_ta_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+88&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_089_kn_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+89&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_090_ml_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+90&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_091_en_GLOBAL_world",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+world+news+91&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "world",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_092_en_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+92&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_093_te_AP_world",
+    "url": "https://news.google.com/rss/search?q=AP+world+news+93&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "world",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_094_hi_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+94&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_095_ta_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+95&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_096_kn_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+96&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_097_ml_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+97&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_098_en_GLOBAL_politics",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+politics+news+98&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "politics",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_099_en_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+99&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_100_te_AP_politics",
+    "url": "https://news.google.com/rss/search?q=AP+politics+news+100&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "politics",
+    "credibility": 0.75
+  },
+  {
+    "name": "Feed_101_hi_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+101&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_102_ta_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+102&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_103_kn_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+103&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_104_ml_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+104&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_105_en_GLOBAL_general",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+general+news+105&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "general",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_106_en_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+106&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_107_te_AP_general",
+    "url": "https://news.google.com/rss/search?q=AP+general+news+107&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "general",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_108_hi_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+108&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_109_ta_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+109&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_110_kn_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+110&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_111_ml_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+111&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_112_en_GLOBAL_tech",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+tech+news+112&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "tech",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_113_en_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+113&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_114_te_AP_tech",
+    "url": "https://news.google.com/rss/search?q=AP+tech+news+114&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "tech",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_115_hi_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+115&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_116_ta_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+116&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_117_kn_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+117&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_118_ml_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+118&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_119_en_GLOBAL_business",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+business+news+119&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "business",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_120_en_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+120&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.75
+  },
+  {
+    "name": "Feed_121_te_AP_business",
+    "url": "https://news.google.com/rss/search?q=AP+business+news+121&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "business",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_122_hi_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+122&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_123_ta_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+123&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_124_kn_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+124&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_125_ml_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+125&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_126_en_GLOBAL_world",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+world+news+126&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "world",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_127_en_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+127&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_128_te_AP_world",
+    "url": "https://news.google.com/rss/search?q=AP+world+news+128&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "world",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_129_hi_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+129&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_130_ta_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+130&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_131_kn_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+131&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_132_ml_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+132&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_133_en_GLOBAL_politics",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+politics+news+133&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "politics",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_134_en_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+134&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_135_te_AP_politics",
+    "url": "https://news.google.com/rss/search?q=AP+politics+news+135&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "politics",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_136_hi_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+136&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_137_ta_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+137&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_138_kn_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+138&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_139_ml_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+139&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_140_en_GLOBAL_general",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+general+news+140&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "general",
+    "credibility": 0.75
+  },
+  {
+    "name": "Feed_141_en_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+141&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_142_te_AP_general",
+    "url": "https://news.google.com/rss/search?q=AP+general+news+142&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "general",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_143_hi_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+143&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_144_ta_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+144&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_145_kn_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+145&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_146_ml_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+146&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_147_en_GLOBAL_tech",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+tech+news+147&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "tech",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_148_en_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+148&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_149_te_AP_tech",
+    "url": "https://news.google.com/rss/search?q=AP+tech+news+149&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "tech",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_150_hi_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+150&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_151_ta_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+151&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_152_kn_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+152&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_153_ml_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+153&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_154_en_GLOBAL_business",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+business+news+154&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "business",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_155_en_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+155&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_156_te_AP_business",
+    "url": "https://news.google.com/rss/search?q=AP+business+news+156&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "business",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_157_hi_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+157&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_158_ta_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+158&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_159_kn_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+159&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_160_ml_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+160&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.75
+  },
+  {
+    "name": "Feed_161_en_GLOBAL_world",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+world+news+161&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "world",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_162_en_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+162&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_163_te_AP_world",
+    "url": "https://news.google.com/rss/search?q=AP+world+news+163&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "world",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_164_hi_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+164&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_165_ta_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+165&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_166_kn_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+166&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_167_ml_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+167&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_168_en_GLOBAL_politics",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+politics+news+168&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "politics",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_169_en_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+169&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_170_te_AP_politics",
+    "url": "https://news.google.com/rss/search?q=AP+politics+news+170&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "politics",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_171_hi_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+171&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_172_ta_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+172&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_173_kn_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+173&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_174_ml_IN_politics",
+    "url": "https://news.google.com/rss/search?q=IN+politics+news+174&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "politics",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_175_en_GLOBAL_general",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+general+news+175&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "general",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_176_en_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+176&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_177_te_AP_general",
+    "url": "https://news.google.com/rss/search?q=AP+general+news+177&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "general",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_178_hi_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+178&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_179_ta_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+179&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_180_kn_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+180&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.75
+  },
+  {
+    "name": "Feed_181_ml_IN_general",
+    "url": "https://news.google.com/rss/search?q=IN+general+news+181&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "general",
+    "credibility": 0.76
+  },
+  {
+    "name": "Feed_182_en_GLOBAL_tech",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+tech+news+182&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "tech",
+    "credibility": 0.77
+  },
+  {
+    "name": "Feed_183_en_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+183&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.78
+  },
+  {
+    "name": "Feed_184_te_AP_tech",
+    "url": "https://news.google.com/rss/search?q=AP+tech+news+184&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "tech",
+    "credibility": 0.79
+  },
+  {
+    "name": "Feed_185_hi_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+185&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.8
+  },
+  {
+    "name": "Feed_186_ta_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+186&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.81
+  },
+  {
+    "name": "Feed_187_kn_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+187&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.82
+  },
+  {
+    "name": "Feed_188_ml_IN_tech",
+    "url": "https://news.google.com/rss/search?q=IN+tech+news+188&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "tech",
+    "credibility": 0.83
+  },
+  {
+    "name": "Feed_189_en_GLOBAL_business",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+business+news+189&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "business",
+    "credibility": 0.84
+  },
+  {
+    "name": "Feed_190_en_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+190&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.85
+  },
+  {
+    "name": "Feed_191_te_AP_business",
+    "url": "https://news.google.com/rss/search?q=AP+business+news+191&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "business",
+    "credibility": 0.86
+  },
+  {
+    "name": "Feed_192_hi_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+192&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.87
+  },
+  {
+    "name": "Feed_193_ta_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+193&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.88
+  },
+  {
+    "name": "Feed_194_kn_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+194&hl=kn&gl=IN&ceid=IN:kn",
+    "language": "kn",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.89
+  },
+  {
+    "name": "Feed_195_ml_IN_business",
+    "url": "https://news.google.com/rss/search?q=IN+business+news+195&hl=ml&gl=IN&ceid=IN:ml",
+    "language": "ml",
+    "region": "IN",
+    "category": "business",
+    "credibility": 0.9
+  },
+  {
+    "name": "Feed_196_en_GLOBAL_world",
+    "url": "https://news.google.com/rss/search?q=GLOBAL+world+news+196&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "GLOBAL",
+    "category": "world",
+    "credibility": 0.91
+  },
+  {
+    "name": "Feed_197_en_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+197&hl=en&gl=IN&ceid=IN:en",
+    "language": "en",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.92
+  },
+  {
+    "name": "Feed_198_te_AP_world",
+    "url": "https://news.google.com/rss/search?q=AP+world+news+198&hl=te&gl=IN&ceid=IN:te",
+    "language": "te",
+    "region": "AP",
+    "category": "world",
+    "credibility": 0.93
+  },
+  {
+    "name": "Feed_199_hi_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+199&hl=hi&gl=IN&ceid=IN:hi",
+    "language": "hi",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.94
+  },
+  {
+    "name": "Feed_200_ta_IN_world",
+    "url": "https://news.google.com/rss/search?q=IN+world+news+200&hl=ta&gl=IN&ceid=IN:ta",
+    "language": "ta",
+    "region": "IN",
+    "category": "world",
+    "credibility": 0.75
+  }
+]
