@@ -488,3 +488,24 @@ def render_evidence_video(
             err_tail = "\n".join((res.stderr or "").splitlines()[-20:])
             raise RuntimeError(f"FFmpeg concat failed ({res.returncode}):\n{err_tail}")
     return final_mp4, srt_path
+
+
+def build_ken_burns_filter(width: int = 1280, height: int = 720, duration_sec: float = 5.0, fps: int = 30) -> str:
+    """Return an FFmpeg zoompan filter string for subtle Ken Burns motion on static images."""
+    frames = max(30, int(duration_sec * fps))
+    return (
+        f"scale={width*2}:{height*2},"
+        f"zoompan=z='min(zoom+0.0008,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+        f":d={frames}:s={width}x{height}:fps={fps},format=yuv420p"
+    )
+
+
+def format_verification_badge(status: str) -> str:
+    """Normalize claim verification state into a concise on-screen newsroom badge."""
+    normalized = (status or "UNCORROBORATED").strip().upper()
+    mapping = {
+        "VERIFIED": "VERIFIED FACT",
+        "CONTESTED": "CONTESTED CLAIM",
+        "UNCORROBORATED": "UNCORROBORATED",
+    }
+    return mapping.get(normalized, normalized)

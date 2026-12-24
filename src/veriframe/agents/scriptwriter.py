@@ -87,3 +87,16 @@ def write_broadcast_beats(
         return beats if len(beats) >= 2 else None
     except Exception:
         return None
+
+
+def build_beats_with_fallback(
+    graph: UnifiedEvidenceGraph,
+    fallback_beats: list[dict],
+    max_duration_sec: int = 40,
+    model: str = "llama3.2:3b",
+) -> list[dict]:
+    """Use LLM 4-beat scriptwriter when available, else return existing deterministic beats."""
+    llm_beats = write_broadcast_beats(graph, max_duration_sec=max_duration_sec, model=model)
+    if llm_beats:
+        return llm_beats
+    return fallback_beats
