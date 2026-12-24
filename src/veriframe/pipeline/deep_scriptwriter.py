@@ -17,12 +17,14 @@ def _sanitize_spoken(text: str) -> str:
     return cleaned.strip(" ,;")
 
 
-def write_deep_documentary_script(dossier: dict, out_path: str | Path | None = None) -> dict:
+def write_deep_documentary_script(dossier: dict, out_path: str | Path | None = None, run_nonce: str | None = None) -> dict:
     """
     Generate an in-depth 4-beat investigative documentary script (VR Raja / explainer depth)
     directly from research_dossier.json, with zero spoken source leaks.
     """
+    import time, uuid
     topic = dossier.get("topic", "Unknown Topic")
+    nonce = run_nonce or f"{int(time.time())}-{uuid.uuid4().hex[:6]}"
     routing = detect_providers()
     beats = None
 
@@ -63,6 +65,8 @@ STRICT RULES:
 - NEVER say "according to", "sources say", "news reports", or mention publisher names.
 - Never repeat the same sentence or phrasing across beats.
 - Make every sentence rich in concrete specifics (names, numbers, dates, trade-offs) — zero generic filler.
+
+Variation seed (use fresh phrasing, sentence openings, and analytical angles distinct from prior runs while keeping 100% factual accuracy): {nonce}
 
 RESEARCH DOSSIER:
 {dossier_json}

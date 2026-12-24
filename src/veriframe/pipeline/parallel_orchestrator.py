@@ -147,7 +147,9 @@ def run_upgraded_briefing(
     articles = deep_scrape_topic(topic, max_articles=18)
     dossier = build_research_dossier(topic, articles, out_path=out_dir / "research_dossier.json")
     dealing_path = out_dir / "video_dealing.json"
-    write_deep_documentary_script(dossier, out_path=dealing_path)
+    import time, uuid
+    run_nonce = f"{int(time.time())}-{uuid.uuid4().hex[:6]}"
+    write_deep_documentary_script(dossier, out_path=dealing_path, run_nonce=run_nonce)
     return {
         "run_dir": str(run_dir),
         "research_dossier_path": str(out_dir / "research_dossier.json"),
@@ -386,7 +388,7 @@ def render_upgraded_briefing_mp4(
 
     deal = json.loads(deal_path.read_text(encoding="utf-8"))
     topic = str(deal.get("topic") or "Briefing")
-    beats = deal.get("script_beats", [])
+    beats = deal.get("script_beats") or deal.get("beats") or []
     if not beats:
         raise ValueError("video_dealing.json has no script_beats.")
 
