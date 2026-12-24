@@ -9,7 +9,7 @@ from veriframe.config.providers import detect_providers
 from veriframe.config.rss_registry import RSSFeed, select_feeds_for_request
 
 
-def _poll_single_rss(feed: RSSFeed, topic_keywords: set[str], timeout_sec: int = 8) -> dict:
+def _poll_single_rss(feed: RSSFeed, topic_keywords: tuple[set[str], set[str], str], timeout_sec: int = 8) -> dict:
     """Fetch one RSS feed and return a per-source graph node with matching entries."""
     headers = {"User-Agent": "Mozilla/5.0 (compatible; VeriFrame/1.0)"}
     matched: list[dict] = []
@@ -25,7 +25,10 @@ def _poll_single_rss(feed: RSSFeed, topic_keywords: set[str], timeout_sec: int =
             link = (item.findtext("link") or "").strip()
             desc = (item.findtext("description") or "").strip()
             hay = f"{title} {desc}".lower()
-            if not topic_keywords or any(k in hay for k in topic_keywords):
+            all_kw, core_kw, full_phrase = topic_keywords
+            hit_all = sum(1 for k in all_kw if k in hay)
+            hit_core = sum(1 for k in core_kw if k in hay)
+            if (full_phrase and full_phrase in hay) or (hit_core >= 1 and hit_all >= min(2, len(all_kw))):
                 matched.append({"title": title, "url": link, "summary": desc, "feed": feed.name})
     except Exception as exc:
         status = "ERROR"
@@ -50,7 +53,10 @@ def run_parallel_dual_ingestion(
     max_feeds: int = 16,
 ) -> dict:
     """Run Branch A (RSS feeds) and Branch B (existing web scraper) in parallel."""
-    keywords = {w.strip(".,?!").lower() for w in (topic or "").split() if len(w) > 3}
+    stopwords = {"andhra", "pradesh", "india", "indian", "state", "news", "latest", "update", "report"}
+    all_kw = {w.strip(".,?!").lower() for w in (topic or "").split() if len(w) > 3}
+    core_kw = all_kw - stopwords or all_kw
+    keywords = (all_kw, core_kw, (topic or "").strip().lower())
     feeds = select_feeds_for_request(topic, language=language, max_feeds=max_feeds)
 
     with ThreadPoolExecutor(max_workers=8) as pool:
