@@ -250,10 +250,20 @@ def render_upgraded_briefing_mp4(
             clip_path = beats_dir / f"beat_{idx:02d}.mp4"
             color = "0x0f172a" if idx % 2 == 1 else "0x111827"
             safe_txt = f"[{beat.get('tag', 'BEAT')}]".replace("'", "")
-            vf = (
-                f"drawbox=x=60:y=60:w=1160:h=600:color=white@0.06:t=2,"
-                f"drawtext=text='{safe_txt}':fontcolor=0x38bdf8:fontsize=28:x=96:y=100"
-            )
+            font_candidates = [
+                Path("C:/Windows/Fonts/segoeui.ttf"),
+                Path("C:/Windows/Fonts/arial.ttf"),
+                Path("C:/Windows/Fonts/calibri.ttf"),
+            ]
+            font_path = next((fp for fp in font_candidates if fp.exists()), None)
+            if font_path is not None:
+                fp_esc = font_path.as_posix().replace(":", "\\:")
+                vf = (
+                    f"drawbox=x=60:y=60:w=1160:h=600:color=white@0.06:t=2,"
+                    f"drawtext=fontfile='{fp_esc}':text='{safe_txt}':fontcolor=0x38bdf8:fontsize=28:x=96:y=100"
+                )
+            else:
+                vf = "drawbox=x=60:y=60:w=1160:h=600:color=white@0.06:t=2"
             cmd = [
                 "ffmpeg", "-y",
                 "-f", "lavfi", "-i", f"color=c={color}:s=1280x720:d={dur:.2f}:r=24",
