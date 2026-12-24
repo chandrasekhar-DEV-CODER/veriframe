@@ -47,7 +47,7 @@ HARD_BLOCK_TERMS = (
 
 def is_blocked_by_name_or_text(label: str) -> bool:
     low = (label or "").lower()
-    return any(term in low for term in HARD_BLOCK_TERMS)
+    return any(term in low for term in HARD_BLOCK_TERMS) or any(term in low for term in EXTRA_VISUAL_BLOCK)
 
 def is_slide_or_ui_frame(img_path: str | Path) -> bool:
     """Zero-cost local check to reject presentation slides, text cards, and video player scrubbars."""
@@ -78,3 +78,5 @@ def is_slide_or_ui_frame(img_path: str | Path) -> bool:
     except Exception:
         return False
     return False
+
+EXTRA_VISUAL_BLOCK = ("debris", "litter", "trash", "floor", "booth", "scrubber", "epi info", "shape of bits")

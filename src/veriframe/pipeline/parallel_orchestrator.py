@@ -620,6 +620,26 @@ def render_upgraded_briefing_mp4(
     srt_path.write_text("\n".join(srt_lines), encoding="utf-8")
 
     manifest.save()
+    
+def _probe_media_seconds(media_path: Path) -> float:
+    import subprocess
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(media_path),
+            ],
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=15,
+        ).strip()
+        val = float(out)
+        return val if val > 0 else 0.0
+    except Exception:
+        return 0.0
+
     mp4_path = out_dir / "veriframe_upgraded.mp4"
     if has_ffmpeg and clip_paths:
         concat_file = beats_dir / "concat.txt"
@@ -628,7 +648,15 @@ def render_upgraded_briefing_mp4(
             encoding="utf-8",
         )
         subprocess.run(
-            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(mp4_path)],
+            (
+        lambda _dur: [
+            "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
+            *(["-t", f"{_dur:.3f}"] if _dur > 1.0 else []),
+            "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+            "-c:a", "aac", "-b:a", "128k",
+            str(mp4_path),
+        ]
+    )(sum(_probe_media_seconds(p) for p in mp3_paths) if "mp3_paths" in locals() else 0.0),
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
 
