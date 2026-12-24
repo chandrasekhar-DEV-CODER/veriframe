@@ -138,7 +138,7 @@ def test_cases_31_to_40_extraction_and_grounding(topic: str, ctype: str):
         _src("s1", "outlet1.example", f"{topic} reaches milestone"),
         _src("s2", "outlet2.example", f"Analysts review {topic} progress"),
     ]
-    claims = extract_claims_from_sources(topic, srcs)
+    claims = extract_claims_from_sources(topic, srcs, max_claims=3)
     assert len(claims) == 3
 
     v_claim = ClaimNode(

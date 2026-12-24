@@ -153,3 +153,47 @@ def synthesize_script_audio_with_durations(
 def synthesize_script_audio(script: ScriptSpec, output_dir: str, lang: str = "en") -> str:
     wav_path, _ = synthesize_script_audio_with_durations(script, output_dir, lang=lang)
     return wav_path
+
+
+from dataclasses import dataclass as _dataclass
+
+@_dataclass
+class TTSRoute:
+    language: str
+    backend: str
+    voice: str
+
+
+def detect_language(text: str) -> str:
+    """Detect primary language code from Unicode script ranges (defaults to 'en')."""
+    if not text or not text.strip():
+        return "en"
+    for ch in text:
+        code = ord(ch)
+        if 0x0C00 <= code <= 0x0C7F:
+            return "te"
+        if 0x0900 <= code <= 0x097F:
+            return "hi"
+        if 0x0B80 <= code <= 0x0BFF:
+            return "ta"
+        if 0x0C80 <= code <= 0x0CFF:
+            return "kn"
+        if 0x0D00 <= code <= 0x0D7F:
+            return "ml"
+    return "en"
+
+
+def select_tts_route(text_or_lang: str, forced_backend: str | None = None) -> TTSRoute:
+    """Select TTS backend, language, and voice for text or a language code."""
+    raw = (text_or_lang or "en").strip()
+    lang = raw.lower() if raw.lower() in {"en", "te", "hi", "ta", "kn", "ml"} else detect_language(raw)
+    voices = {
+        "te": "te-IN-ShrutiNeural",
+        "hi": "hi-IN-SwaraNeural",
+        "ta": "ta-IN-PallaviNeural",
+        "kn": "kn-IN-SapnaNeural",
+        "ml": "ml-IN-SobhanaNeural",
+        "en": "en-IN-NeerjaNeural",
+    }
+    backend = (forced_backend or "edge-tts").strip()
+    return TTSRoute(language=lang, backend=backend, voice=voices.get(lang, voices["en"]))

@@ -167,3 +167,50 @@ def gather_sources_for_topic(
             seen.add(d.source_id)
             unique.append(d)
     return unique
+
+
+def fetch_rss_sources(query: str, max_items: int = 8, timeout_sec: int = 10) -> list[dict]:
+    """Fetch recent RSS news entries matching query with safe network/parse fallbacks."""
+    import urllib.parse
+    import urllib.request
+    import xml.etree.ElementTree as ET
+
+    if not query or not query.strip() or max_items <= 0:
+        return []
+
+    encoded = urllib.parse.quote_plus(query.strip())
+    feed_urls = [
+        f"https://news.google.com/rss/search?q={encoded}&hl=en-IN&gl=IN&ceid=IN:en",
+    ]
+    items: list[dict] = []
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; VeriFrame/1.0)"}
+
+    for url in feed_urls:
+        if len(items) >= max_items:
+            break
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                xml_bytes = resp.read()
+            root = ET.fromstring(xml_bytes)
+            for node in root.findall(".//item"):
+                if len(items) >= max_items:
+                    break
+                title = (node.findtext("title") or "").strip()
+                link = (node.findtext("link") or "").strip()
+                pub_date = (node.findtext("pubDate") or "").strip()
+                desc = (node.findtext("description") or "").strip()
+                if title or link:
+                    items.append(
+                        {
+                            "title": title,
+                            "url": link,
+                            "published": pub_date,
+                            "summary": desc,
+                            "source": "rss",
+                        }
+                    )
+        except Exception:
+            continue
+
+    return items[:max_items]

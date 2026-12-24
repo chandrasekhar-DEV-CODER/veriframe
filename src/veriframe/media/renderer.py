@@ -405,7 +405,7 @@ def render_video_from_cards(
     output_dir: str,
     aspect_mode: str = "9:16",
     enable_tts: bool = True,
-    write_subtitles: bool = False,
+    write_subtitles: bool = True,
 ) -> tuple[str, str | None]:
     out = Path(output_dir)
     segs_dir = out / "segments"

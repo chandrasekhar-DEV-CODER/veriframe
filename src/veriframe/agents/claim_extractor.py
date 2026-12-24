@@ -17,7 +17,7 @@ def _clean_text(s: str) -> str:
 
 def _fallback_claims(topic: str, sources: list[SourceDoc]) -> list[ClaimNode]:
     claims: list[ClaimNode] = []
-    for idx, src in enumerate(sources[:3], start=1):
+    for idx, src in enumerate(sources[:cap], start=1):
         stmt = _clean_text(src.title or src.excerpt or f"{topic} update {idx}")
         if len(stmt) > 180:
             stmt = stmt[:177].rsplit(" ", 1)[0] + "..."
@@ -40,11 +40,13 @@ def extract_claims_from_sources(
     topic: str,
     sources: list[SourceDoc],
     provider: ModelProvider | None = None,
+    max_claims: int | None = None,
 ) -> list[ClaimNode]:
     if not sources:
         return []
 
     provider = provider or ModelProvider()
+    cap = max(1, min(6, int(max_claims))) if max_claims is not None else 6
     valid_source_ids = {s.source_id for s in sources}
 
     source_lines = []
@@ -55,7 +57,7 @@ def extract_claims_from_sources(
 
     prompt = (
         f"Topic: {topic}\n"
-        "Extract up to 6 concise, factual, non-redundant claims grounded strictly in the sources below.\n"
+        f"Extract up to {cap} concise, factual, non-redundant claims grounded strictly in the sources below.\n"
         "Classify each claim_type as FACT, CAUSE, or AFFECTED_GROUP, and horizon as IMMEDIATE, NEAR_TERM, or STRUCTURAL.\n"
         "Return ONLY a JSON object with key \"claims\": a list of objects having keys: "
         "statement, claim_type, horizon, supporting_source_ids.\n\n"
@@ -75,7 +77,7 @@ def extract_claims_from_sources(
             raise ValueError("No claims list in LLM JSON response")
 
         out: list[ClaimNode] = []
-        for idx, item in enumerate(items[:6], start=1):
+        for idx, item in enumerate(items[:cap], start=1):
             if not isinstance(item, dict):
                 continue
             stmt = _clean_text(str(item.get("statement", "")))
