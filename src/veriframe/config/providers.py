@@ -39,8 +39,25 @@ class ProviderRouting:
     has_elevenlabs: bool
 
 
+
+def _load_dotenv_if_present() -> None:
+    from pathlib import Path
+    env_file = Path(".env")
+    if not env_file.exists():
+        return
+    for raw_line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k, v = k.strip(), v.strip().strip('"').strip("'")
+        if k and k not in os.environ:
+            os.environ[k] = v
+
+
 def detect_providers() -> ProviderRouting:
     """Inspect environment variables and choose the best available backend per stage."""
+    _load_dotenv_if_present()
     has_gemini = is_real_api_key(os.getenv("GEMINI_API_KEY"))
     has_openai = is_real_api_key(os.getenv("OPENAI_API_KEY"))
     has_tavily = is_real_api_key(os.getenv("TAVILY_API_KEY"))
