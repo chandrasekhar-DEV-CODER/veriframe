@@ -293,7 +293,12 @@ def render_upgraded_briefing_mp4(
     language: str = "en",
     cut_duration_sec: float = 3.0,
 ) -> dict:
-    """Render video_dealing.json with true 2.5-3.5s multi-cut sub-clips, Ken Burns zoompan, lower-thirds, and edge-tts."""
+    """
+    Render video_dealing.json into 1280x720 MP4 + SRT using:
+    - Real motion video clips (media/presenter/ first, then broll_video/ Wikimedia/Pexels clips)
+    - 20-image non-repeating B-roll stills with alternating Ken Burns zoompan
+    - Crisp lower-third HUD overlay + zero-cost edge-tts narration
+    """
     import asyncio
     import math
     import shutil
@@ -324,18 +329,21 @@ def render_upgraded_briefing_mp4(
 
     presenter_clips = _collect_presenter_clips(run_dir)
 
-    # Always fetch fresh pool if fewer than 6 images exist
+    motion_clips = sorted(
+        p for p in Path(run_dir).rglob("clip_*.*")
+        if p.is_file() and p.suffix.lower() in (".mp4", ".webm", ".ogv") and p.stat().st_size > 100_000
+    )
+    if not motion_clips:
+        from veriframe.media.video_fetcher import fetch_stock_video_clips
+        motion_clips = fetch_stock_video_clips(topic, out_dir / "broll_video", max_clips=6)
+
     candidate_imgs = sorted(
         p for p in Path(run_dir).rglob("*")
         if p.suffix.lower() in (".jpg", ".jpeg", ".png") and "upgraded_beats" not in str(p) and p.stat().st_size > 20000
     )
     if len(candidate_imgs) < 16:
         from veriframe.media.image_fetcher import fetch_topic_images
-        fetched = fetch_topic_images(
-            topic=topic,
-            dest_dir=out_dir / "broll",
-            max_images=20,
-        )
+        fetched = fetch_topic_images(topic=topic, dest_dir=out_dir / "broll", max_images=20)
         seen = {p.resolve() for p in candidate_imgs}
         for fp in fetched:
             if fp.resolve() not in seen:
@@ -343,7 +351,7 @@ def render_upgraded_briefing_mp4(
 
     async def _tts(text: str, out_mp3: Path) -> None:
         import edge_tts
-        communicate = edge_tts.Communicate(text, voice, rate="+6%")
+        communicate = edge_tts.Communicate(text, voice, rate="+8%")
         await communicate.save(str(out_mp3))
 
     def _probe_dur(path: Path) -> float:
@@ -364,14 +372,19 @@ def render_upgraded_briefing_mp4(
     srt_lines = []
     cursor = 0.0
     img_cursor = 0
+    vid_cursor = 0
+    pres_cursor = 0
     total_cuts = 0
+    motion_cuts_used = 0
     has_ffmpeg = shutil.which("ffmpeg") is not None
 
     for idx, beat in enumerate(beats, start=1):
         spoken = str(beat.get("spoken") or "").strip()
         caption = str(beat.get("caption") or spoken).strip()
+        use_pres = bool(beat.get("use_presenter", False))
         if not spoken:
             continue
+
         mp3_path = beats_dir / f"beat_{idx:02d}.mp3"
         asyncio.run(_tts(spoken, mp3_path))
         dur = _probe_dur(mp3_path)
@@ -380,48 +393,89 @@ def render_upgraded_briefing_mp4(
         cursor += dur
 
         if has_ffmpeg:
-            # Slice beat into true 2.5-3.5s visual sub-clips with distinct photos
+            overlay_png = beats_dir / f"beat_{idx:02d}_hud.png"
+            _render_lower_third_overlay_png(
+                out_png=overlay_png,
+                tag=str(beat.get("tag", "BEAT")),
+                topic=topic,
+                caption=caption,
+                beat_index=idx,
+                total_beats=len(beats),
+            )
+
             n_cuts = max(1, math.ceil(dur / cut_duration_sec))
             sub_dur = dur / n_cuts
             sub_clips = []
 
             for c_idx in range(n_cuts):
-                bg_img = candidate_imgs[img_cursor % len(candidate_imgs)] if candidate_imgs else None
-                img_cursor += 1
                 total_cuts += 1
-
-                card_png = beats_dir / f"beat_{idx:02d}_cut_{c_idx + 1:02d}.png"
-                _render_editorial_card_png(
-                    out_png=card_png,
-                    tag=str(beat.get("tag", "BEAT")),
-                    topic=topic,
-                    caption=caption,
-                    beat_index=idx,
-                    total_beats=len(beats),
-                    bg_image_path=bg_img,
-                )
-
                 sub_mp4 = beats_dir / f"beat_{idx:02d}_cut_{c_idx + 1:02d}.mp4"
-                frames = max(24, int(round(sub_dur * 24)))
-                if (total_cuts % 2) == 1:
-                    zp = f"zoompan=z='min(zoom+0.0022,1.12)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24"
-                else:
-                    zp = f"zoompan=z='if(lte(zoom,1.0),1.12,max(1.001,zoom-0.0022))':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24"
 
-                subprocess.run(
-                    [
-                        "ffmpeg", "-y",
-                        "-loop", "1", "-i", str(card_png),
-                        "-vf", zp,
-                        "-t", f"{sub_dur:.3f}",
-                        "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                        str(sub_mp4),
-                    ],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                )
+                chosen_video = None
+                if use_pres and c_idx == 0 and presenter_clips:
+                    chosen_video = presenter_clips[pres_cursor % len(presenter_clips)]
+                    pres_cursor += 1
+                elif motion_clips and (c_idx % 2 == 0 or not candidate_imgs):
+                    chosen_video = motion_clips[vid_cursor % len(motion_clips)]
+                    vid_cursor += 1
+
+                if chosen_video is not None:
+                    motion_cuts_used += 1
+                    fc = (
+                        "[0:v]scale=1280:720:force_original_aspect_ratio=increase,"
+                        "crop=1280:720,fps=24,setsar=1[bg];"
+                        "[1:v]scale=1280:720,format=rgba[hud];"
+                        "[bg][hud]overlay=0:0:format=auto,format=yuv420p[outv]"
+                    )
+                    subprocess.run(
+                        [
+                            "ffmpeg", "-y",
+                            "-stream_loop", "-1", "-i", str(chosen_video),
+                            "-i", str(overlay_png),
+                            "-filter_complex", fc,
+                            "-map", "[outv]",
+                            "-t", f"{sub_dur:.3f}",
+                            "-an",
+                            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                            str(sub_mp4),
+                        ],
+                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    )
+                else:
+                    bg_img = candidate_imgs[img_cursor % len(candidate_imgs)] if candidate_imgs else None
+                    img_cursor += 1
+                    frames = max(24, int(round(sub_dur * 24)))
+                    if (total_cuts % 2) == 1:
+                        zp = (
+                            f"scale=1600:900,zoompan=z='min(zoom+0.0025,1.14)':d={frames}:"
+                            "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24,setsar=1"
+                        )
+                    else:
+                        zp = (
+                            f"scale=1600:900,zoompan=z='if(lte(zoom,1.0),1.14,max(1.001,zoom-0.0025))':d={frames}:"
+                            "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24,setsar=1"
+                        )
+                    fc = (
+                        f"[0:v]{zp}[bg];"
+                        "[1:v]scale=1280:720,format=rgba[hud];"
+                        "[bg][hud]overlay=0:0:format=auto,format=yuv420p[outv]"
+                    )
+                    in_args = ["-i", str(bg_img)] if bg_img else ["-f", "lavfi", "-i", "color=c=0x0b1220:s=1280x720:r=24"]
+                    subprocess.run(
+                        [
+                            "ffmpeg", "-y",
+                            "-loop", "1", *in_args,
+                            "-i", str(overlay_png),
+                            "-filter_complex", fc,
+                            "-map", "[outv]",
+                            "-t", f"{sub_dur:.3f}",
+                            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                            str(sub_mp4),
+                        ],
+                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    )
                 sub_clips.append(sub_mp4)
 
-            # Concat sub-clips for this beat and mux beat audio
             sub_list = beats_dir / f"beat_{idx:02d}_concat.txt"
             sub_list.write_text(
                 "\n".join(f"file '{p.resolve().as_posix()}'" for p in sub_clips),
@@ -469,6 +523,8 @@ def render_upgraded_briefing_mp4(
         "total_duration_sec": round(cursor, 2),
         "beats_rendered": len(clip_paths),
         "total_cuts": total_cuts,
+        "motion_cuts_used": motion_cuts_used,
+        "presenter_clips_available": len(presenter_clips),
         "images_used": len(candidate_imgs),
         "voice": voice,
     }
