@@ -446,7 +446,7 @@ def render_upgraded_briefing_mp4(
 
 
     from veriframe.media.visual_manifest import VisualManifest
-    from veriframe.media.vision_filter import is_blocked_by_name_or_text
+    from veriframe.media.vision_filter import is_blocked_by_name_or_text, is_slide_or_ui_frame
 
     manifest = VisualManifest(out_dir / "used_visual_manifest.json")
     if "candidate_imgs" in locals():
