@@ -1,0 +1,105 @@
+import json
+import re
+from pathlib import Path
+
+from veriframe.config.providers import detect_providers
+
+_BANNED_LEAKS = re.compile(
+    r"\b(according to|as reported by|news reports say|sources say|media reports|the article states|reports suggest)\b",
+    re.I,
+)
+
+
+def _sanitize_spoken(text: str) -> str:
+    cleaned = _BANNED_LEAKS.sub("", text).strip()
+    cleaned = re.sub(r"\s{2,}", " ", cleaned)
+    cleaned = re.sub(r"\s+([,.!?;:])", r"\1", cleaned)
+    return cleaned.strip(" ,;")
+
+
+def write_deep_documentary_script(dossier: dict, out_path: str | Path | None = None) -> dict:
+    """
+    Generate an in-depth 4-beat investigative documentary script (VR Raja / explainer depth)
+    directly from research_dossier.json, with zero spoken source leaks.
+    """
+    topic = dossier.get("topic", "Unknown Topic")
+    routing = detect_providers()
+    beats = None
+
+    if getattr(routing, "llm_backend", "") == "gemini":
+        try:
+            from veriframe.config.gemini_client import gemini_generate_json
+
+            dossier_json = json.dumps(dossier, indent=2, ensure_ascii=False)
+            prompt = f"""You are a sharp investigative documentary scriptwriter (style: clear, punchy, factual, VR Raja / deep-explainer tone — zero fluff, zero political hype, zero spoken source names).
+
+Write a 4-beat documentary script strictly grounded in the RESEARCH DOSSIER below for: "{topic}"
+
+Return ONLY valid JSON:
+{{
+  "topic": "{topic}",
+  "beats": [
+    {{
+      "tag": "HOOK",
+      "spoken": "2-3 tight punchy sentences opening with the biggest concrete milestone, exact number/date, and the central tension/question."
+    }},
+    {{
+      "tag": "REVEAL",
+      "spoken": "4-5 dense factual sentences covering WHO built it, WHERE and WHEN it launched, ALL exact numbers/specs/partnerships, and the planned next milestone."
+    }},
+    {{
+      "tag": "REALITY_CHECK",
+      "spoken": "4-5 analytical sentences separating official claims from verified reality: scrutinize big promises, explain technical/funding/execution bottlenecks, and state the key unanswered questions."
+    }},
+    {{
+      "tag": "OUTRO",
+      "spoken": "3-4 grounded sentences explaining WHO gets affected (students, startups, taxpayers), what specific milestone to watch next, and a crisp closing takeaway."
+    }}
+  ]
+}}
+
+STRICT RULES:
+- Use ONLY facts, dates, names, and numbers present in the RESEARCH DOSSIER. Never invent details.
+- NEVER say "according to", "sources say", "news reports", or mention publisher names.
+- Never repeat the same sentence or phrasing across beats.
+- Make every sentence rich in concrete specifics (names, numbers, dates, trade-offs) — zero generic filler.
+
+RESEARCH DOSSIER:
+{dossier_json}
+"""
+            res = gemini_generate_json(prompt)
+            if isinstance(res, dict) and isinstance(res.get("beats"), list) and len(res["beats"]) == 4:
+                beats = []
+                for b in res["beats"]:
+                    beats.append({
+                        "tag": str(b.get("tag", "BEAT")).upper(),
+                        "spoken": _sanitize_spoken(str(b.get("spoken", ""))),
+                    })
+        except Exception as exc:
+            print(f"[deep_scriptwriter] Gemini failed ({exc}); using local dossier formatter.")
+
+    if beats is None:
+        facts = dossier.get("verified_facts") or []
+        nums = dossier.get("key_numbers_and_specs") or []
+        claims = dossier.get("official_claims_to_scrutinize") or []
+        risks = dossier.get("risks_and_bottlenecks") or []
+        groups = dossier.get("affected_groups") or []
+        qs = dossier.get("unanswered_questions") or []
+        beats = [
+            {"tag": "HOOK", "spoken": _sanitize_spoken(" ".join(facts[:1] + claims[:1]))},
+            {"tag": "REVEAL", "spoken": _sanitize_spoken(" ".join(facts[1:3] + nums[:3]))},
+            {"tag": "REALITY_CHECK", "spoken": _sanitize_spoken(" ".join(claims[:2] + risks[:2] + qs[:1]))},
+            {"tag": "OUTRO", "spoken": _sanitize_spoken(" ".join(groups[:2] + qs[1:2]))},
+        ]
+
+    payload = {
+        "topic": topic,
+        "mode": "gemini_deep_script" if getattr(routing, "llm_backend", "") == "gemini" else "local_dossier_script",
+        "sources_analyzed": dossier.get("sources_analyzed", 0),
+        "beats": beats,
+    }
+    if out_path:
+        p = Path(out_path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    return payload

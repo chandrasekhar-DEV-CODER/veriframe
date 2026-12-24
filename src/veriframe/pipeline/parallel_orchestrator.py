@@ -138,52 +138,22 @@ def run_upgraded_briefing(
     style_preset: str = "news",
     web_scraper_fn=None,
 ) -> dict:
-    """Execute parallel dual ingestion -> high-retention beats -> fast-cut plan -> parallel persistence."""
-    from veriframe.agents.scriptwriter import build_high_retention_beats
-    from veriframe.media.visual_renderer import plan_fast_cut_segments
+    from veriframe.research.deep_crawler import deep_scrape_topic
+    from veriframe.research.deep_analyzer import build_research_dossier
+    from veriframe.pipeline.deep_scriptwriter import write_deep_documentary_script
 
-    if web_scraper_fn is None:
-        from veriframe.agents.web_research import live_web_research
-        scraper = live_web_research
-    else:
-        scraper = web_scraper_fn
-    ingested = run_parallel_dual_ingestion(topic=topic, web_scraper_fn=scraper, language=language, max_feeds=20)
-    extracted_claims = []
-    for tree in ingested["all_source_trees"]:
-        for item in tree.get("items", []):
-            title = str(item.get("title") or "").strip()
-            summary = str(item.get("summary") or "").strip()
-            source_label = str(item.get("source") or tree.get("source_tree_id") or "web")
-            if title and summary and summary.lower() != title.lower():
-                stmt = f"{title} — {summary[:280]} (source: {source_label})"
-            else:
-                stmt = f"{title or summary[:280]} (source: {source_label})"
-            if stmt:
-                extracted_claims.append({
-                    "statement": stmt,
-                    "verification_status": "UNCORROBORATED",
-                    "source_tree_id": tree.get("source_tree_id"),
-                })
-    beats = build_high_retention_beats(topic=topic, claims=extracted_claims, max_beats=4)
-    for b in beats:
-        b["cuts"] = plan_fast_cut_segments(total_duration_sec=8.0, target_cut_sec=3.0)
-
-    top_path, deal_path = persist_top_context_and_video_dealing(
-        run_dir=run_dir,
-        topic=topic,
-        all_source_trees=ingested["all_source_trees"],
-        script_payload={"beats": beats},
-        style_preset=style_preset,
-    )
+    out_dir = Path(run_dir) / "output"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    articles = deep_scrape_topic(topic, max_articles=18)
+    dossier = build_research_dossier(topic, articles, out_path=out_dir / "research_dossier.json")
+    dealing_path = out_dir / "video_dealing.json"
+    write_deep_documentary_script(dossier, out_path=dealing_path)
     return {
-        "topic": topic,
         "run_dir": str(run_dir),
-        "feeds_polled": ingested["feeds_polled"],
-        "beats_count": len(beats),
-        "top_context_path": top_path,
-        "video_dealing_path": deal_path,
+        "research_dossier_path": str(out_dir / "research_dossier.json"),
+        "video_dealing_path": str(dealing_path),
+        "sources_analyzed": len(articles),
     }
-
 
 def _render_editorial_card_png(
     out_png: Path,
