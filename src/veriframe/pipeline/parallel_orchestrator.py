@@ -177,15 +177,102 @@ def run_upgraded_briefing(
     }
 
 
+def _render_editorial_card_png(
+    out_png: Path,
+    tag: str,
+    topic: str,
+    caption: str,
+    beat_index: int,
+    total_beats: int,
+    bg_image_path: Path | None = None,
+) -> Path:
+    """Render a crisp 1280x720 editorial frame with background photo (if any), gradient overlay, headline, and captions."""
+    import textwrap
+    from PIL import Image, ImageDraw, ImageFont
+
+    W, H = 1280, 720
+    if bg_image_path and bg_image_path.exists():
+        img = Image.open(bg_image_path).convert("RGB")
+        # Center-crop to 16:9
+        iw, ih = img.size
+        target_ratio = W / H
+        if iw / ih > target_ratio:
+            nw = int(ih * target_ratio)
+            left = (iw - nw) // 2
+            img = img.crop((left, 0, left + nw, ih))
+        else:
+            nh = int(iw / target_ratio)
+            top = (ih - nh) // 2
+            img = img.crop((0, top, iw, top + nh))
+        img = img.resize((W, H), Image.Resampling.LANCZOS)
+        # Dark scrim for legibility
+        overlay = Image.new("RGBA", (W, H), (8, 12, 24, 175))
+        img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+    else:
+        palettes = [(10, 18, 38), (16, 20, 32), (12, 24, 34), (18, 14, 30)]
+        img = Image.new("RGB", (W, H), palettes[(beat_index - 1) % len(palettes)])
+
+    draw = ImageDraw.Draw(img)
+
+    # Subtle top & bottom editorial accents
+    draw.rectangle([0, 0, W, 6], fill=(56, 189, 248))
+    draw.rectangle([64, 54, 64 + 8, 118], fill=(56, 189, 248))
+
+    def _font(size: int, bold: bool = False):
+        candidates = (
+            ["C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf"]
+            if bold
+            else ["C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf"]
+        )
+        for c in candidates:
+            if Path(c).exists():
+                return ImageFont.truetype(c, size)
+        return ImageFont.load_default()
+
+    f_tag = _font(22, bold=True)
+    f_topic = _font(44, bold=True)
+    f_cap = _font(32, bold=False)
+    f_meta = _font(18, bold=False)
+
+    # Header tag & progress indicator
+    draw.text((88, 52), tag.upper().replace("_", " "), font=f_tag, fill=(56, 189, 248))
+    draw.text((88, 82), topic.upper()[:42], font=f_meta, fill=(148, 163, 184))
+    draw.text((W - 140, 56), f"{beat_index:02d} / {total_beats:02d}", font=f_tag, fill=(148, 163, 184))
+
+    # Centered big caption/script line
+    wrapped = textwrap.wrap(caption, width=40)[:4]
+    y = 250
+    for line in wrapped:
+        bbox = draw.textbbox((0, 0), line, font=f_topic if len(wrapped) <= 2 else f_cap)
+        lw = bbox[2] - bbox[0]
+        lh = bbox[3] - bbox[1]
+        draw.text(((W - lw) // 2, y), line, font=f_topic if len(wrapped) <= 2 else f_cap, fill=(248, 250, 252))
+        y += lh + 22
+
+    # Bottom caption pill bar
+    draw.rounded_rectangle([90, H - 108, W - 90, H - 46], radius=12, fill=(15, 23, 42))
+    short_cap = (caption[:78] + "...") if len(caption) > 81 else caption
+    cb = draw.textbbox((0, 0), short_cap, font=f_meta)
+    cw = cb[2] - cb[0]
+    draw.text(((W - cw) // 2, H - 88), short_cap, font=f_meta, fill=(226, 232, 240))
+
+    # Progress bar along very bottom edge
+    prog_w = int(W * (beat_index / max(1, total_beats)))
+    draw.rectangle([0, H - 6, prog_w, H], fill=(56, 189, 248))
+
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_png)
+    return out_png
+
+
 def render_upgraded_briefing_mp4(
     run_dir: str = "runs/e2e_upgraded_quantum_valley",
     language: str = "en",
 ) -> dict:
-    """Render video_dealing.json into a fast-cut 1280x720 MP4 + SRT using edge-tts and FFmpeg."""
+    """Render video_dealing.json into a visual 1280x720 MP4 + SRT using Pillow cards, Ken Burns zoompan, edge-tts, and FFmpeg."""
     import asyncio
     import shutil
     import subprocess
-    from pathlib import Path
 
     out_dir = Path(run_dir) / "output"
     deal_path = out_dir / "video_dealing.json"
@@ -193,6 +280,7 @@ def render_upgraded_briefing_mp4(
         raise FileNotFoundError(f"Missing {deal_path}; run run_upgraded_briefing first.")
 
     deal = json.loads(deal_path.read_text(encoding="utf-8"))
+    topic = str(deal.get("topic") or "Briefing")
     beats = deal.get("script_beats", [])
     if not beats:
         raise ValueError("video_dealing.json has no script_beats.")
@@ -209,7 +297,12 @@ def render_upgraded_briefing_mp4(
     beats_dir = out_dir / "upgraded_beats"
     beats_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Generate audio per beat using edge-tts
+    # Pick up any existing scraped images in the run directory if available
+    candidate_imgs = sorted(
+        p for p in Path(run_dir).rglob("*")
+        if p.suffix.lower() in (".jpg", ".jpeg", ".png") and "upgraded_beats" not in str(p) and p.stat().st_size > 15000
+    )
+
     async def _tts(text: str, out_mp3: Path) -> None:
         import edge_tts
         communicate = edge_tts.Communicate(text, voice)
@@ -246,29 +339,30 @@ def render_upgraded_briefing_mp4(
         cursor += dur
 
         if has_ffmpeg:
-            # Build a dark minimalist beat clip with subtle motion matching alternating cut direction
+            bg_img = candidate_imgs[(idx - 1) % len(candidate_imgs)] if candidate_imgs else None
+            card_png = beats_dir / f"beat_{idx:02d}_card.png"
+            _render_editorial_card_png(
+                out_png=card_png,
+                tag=str(beat.get("tag", "BEAT")),
+                topic=topic,
+                caption=spoken,
+                beat_index=idx,
+                total_beats=len(beats),
+                bg_image_path=bg_img,
+            )
+
             clip_path = beats_dir / f"beat_{idx:02d}.mp4"
-            color = "0x0f172a" if idx % 2 == 1 else "0x111827"
-            safe_txt = f"[{beat.get('tag', 'BEAT')}]".replace("'", "")
-            font_candidates = [
-                Path("C:/Windows/Fonts/segoeui.ttf"),
-                Path("C:/Windows/Fonts/arial.ttf"),
-                Path("C:/Windows/Fonts/calibri.ttf"),
-            ]
-            font_path = next((fp for fp in font_candidates if fp.exists()), None)
-            if font_path is not None:
-                fp_esc = font_path.as_posix().replace(":", "\\:")
-                vf = (
-                    f"drawbox=x=60:y=60:w=1160:h=600:color=white@0.06:t=2,"
-                    f"drawtext=fontfile='{fp_esc}':text='{safe_txt}':fontcolor=0x38bdf8:fontsize=28:x=96:y=100"
-                )
+            frames = max(24, int(round(dur * 24)))
+            if idx % 2 == 1:
+                zp = f"zoompan=z='min(zoom+0.0012,1.08)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24"
             else:
-                vf = "drawbox=x=60:y=60:w=1160:h=600:color=white@0.06:t=2"
+                zp = f"zoompan=z='if(lte(zoom,1.0),1.08,max(1.001,zoom-0.0012))':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24"
+
             cmd = [
                 "ffmpeg", "-y",
-                "-f", "lavfi", "-i", f"color=c={color}:s=1280x720:d={dur:.2f}:r=24",
+                "-loop", "1", "-i", str(card_png),
                 "-i", str(mp3_path),
-                "-vf", vf,
+                "-vf", zp,
                 "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
                 "-shortest",
@@ -297,5 +391,6 @@ def render_upgraded_briefing_mp4(
         "srt_path": str(srt_path),
         "total_duration_sec": round(cursor, 2),
         "beats_rendered": len(clip_paths),
+        "images_used": len(candidate_imgs),
         "voice": voice,
     }
