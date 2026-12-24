@@ -118,7 +118,43 @@ def _trim_complete_sentence(text: str, max_chars: int = 220) -> str:
 
 
 def build_high_retention_beats(topic: str, claims: list[dict], max_beats: int = 4) -> list[dict]:
-    """Build punchy VR Raja / Ajude-style 4-beat documentary script (no robotic 'Welcome to')."""
+    """Build punchy VR Raja / Ajude-style 4-beat documentary script (auto-upgrades to Gemini when keyed)."""
+    from veriframe.config.providers import detect_providers
+    from veriframe.config.gemini_client import gemini_generate_json
+
+    routing = detect_providers()
+    if routing.llm_backend == "gemini":
+        facts = "\n".join(
+            f"- [{c.get('verification_status', 'UNCORROBORATED')}] {c.get('statement', '')}"
+            for c in claims[:12]
+            if c.get("statement")
+        ) or f"- Topic: {topic}"
+        prompt = (
+            f"You are a high-retention investigative video scriptwriter (VR Raja / Ajude style) for '{topic}'.\n"
+            f"Evidence notes:\n{facts}\n\n"
+            "Return strictly JSON with key 'beats': a list of exactly 4 objects in order "
+            "[HOOK, REVEAL, REALITY_CHECK, OUTRO]. Each object must have:\n"
+            "- 'tag': 'HOOK' | 'REVEAL' | 'REALITY_CHECK' | 'OUTRO'\n"
+            "- 'spoken': 1-2 punchy, natural spoken sentences (no 'Welcome to', no filler, max 28 words each)\n"
+            "- 'caption': short 6-10 word on-screen headline\n"
+            "- 'is_presenter': true for HOOK and OUTRO, false for REVEAL and REALITY_CHECK.\n"
+            "Do not invent specific numbers or dates not supported by the topic or evidence."
+        )
+        gem = gemini_generate_json(prompt)
+        if isinstance(gem, dict) and isinstance(gem.get("beats"), list) and len(gem["beats"]) >= 3:
+            cleaned = []
+            for b in gem["beats"][:max_beats]:
+                if not isinstance(b, dict) or not b.get("spoken"):
+                    continue
+                cleaned.append({
+                    "tag": str(b.get("tag", "BEAT")).upper(),
+                    "spoken": _trim_complete_sentence(str(b["spoken"]), 220),
+                    "caption": _trim_complete_sentence(str(b.get("caption") or b["spoken"]), 90),
+                    "is_presenter": bool(b.get("is_presenter", False)),
+                })
+            if len(cleaned) >= 3:
+                return cleaned
+
     t = (topic or "This development").strip()
     verified = [c for c in claims if str(c.get("verification_status", "")).upper() == "VERIFIED"]
     contested = [c for c in claims if str(c.get("verification_status", "")).upper() == "CONTESTED"]
