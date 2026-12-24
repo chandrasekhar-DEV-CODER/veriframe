@@ -396,6 +396,7 @@ def render_upgraded_briefing_mp4(
     show_brand: bool = False,
     show_beat_tag: bool = False,
     show_lower_third: bool = False,
+    use_veo: bool | None = None,
 ) -> dict:
     """
     Render video_dealing.json into 1280x720 MP4 + SRT using:
@@ -452,6 +453,24 @@ def render_upgraded_briefing_mp4(
         for fp in fetched:
             if fp.resolve() not in seen:
                 candidate_imgs.append(fp)
+
+    veo_clips_generated = 0
+    import os as _os
+    _auto_veo = bool(_os.getenv('GOOGLE_CLOUD_PROJECT', '').strip()) if use_veo is None else bool(use_veo)
+    if _auto_veo:
+        from veriframe.media.veo_generator import generate_veo_clip
+        veo_dir = out_dir / "broll_video"
+        for b_idx, beat in enumerate(beats, start=1):
+            spoken_line = str(beat.get("spoken") or "").strip()
+            if not spoken_line:
+                continue
+            ref_img = candidate_imgs[b_idx - 1] if (b_idx - 1) < len(candidate_imgs) else None
+            veo_prompt = f"Cinematic documentary b-roll, clean realistic visuals, no text overlays, no watermarks: {topic}. {spoken_line}"
+            out_veo = veo_dir / f"clip_veo_{b_idx:02d}.mp4"
+            res_clip = generate_veo_clip(veo_prompt, out_veo, reference_image=ref_img)
+            if res_clip is not None:
+                veo_clips_generated += 1
+                motion_clips.insert(0, res_clip)
 
     async def _tts(text: str, out_mp3: Path) -> None:
         import edge_tts
@@ -631,6 +650,7 @@ def render_upgraded_briefing_mp4(
         "beats_rendered": len(clip_paths),
         "total_cuts": total_cuts,
         "motion_cuts_used": motion_cuts_used,
+        "veo_clips_generated": veo_clips_generated,
         "presenter_clips_available": len(presenter_clips),
         "images_used": len(candidate_imgs),
         "voice": voice,

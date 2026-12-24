@@ -78,3 +78,16 @@ def detect_providers() -> ProviderRouting:
         has_tavily=has_tavily,
         has_elevenlabs=has_elevenlabs,
     )
+
+def describe_active_capabilities() -> dict:
+    """Return which optional BYOK APIs are active vs running on local zero-cost fallbacks."""
+    import os
+    _load_dotenv_if_present()
+    routing = detect_providers()
+    return {
+        "llm_script": routing.llm_backend if hasattr(routing, "llm_backend") else ("gemini" if is_real_api_key(os.getenv("GEMINI_API_KEY", "")) else "local_template"),
+        "vision_gate": routing.vision_backend if hasattr(routing, "vision_backend") else ("gemini" if is_real_api_key(os.getenv("GEMINI_API_KEY", "")) else "local_heuristic"),
+        "stock_video": "pexels+wikimedia" if is_real_api_key(os.getenv("PEXELS_API_KEY", "")) else "wikimedia_free",
+        "ai_video_veo": "vertex_veo_3.1" if os.getenv("GOOGLE_CLOUD_PROJECT", "").strip() else "disabled_local_broll",
+        "tts_voice": "edge_tts_free",
+    }
