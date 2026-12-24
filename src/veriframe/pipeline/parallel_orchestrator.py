@@ -270,6 +270,36 @@ def _render_editorial_card_png(
     return out_png
 
 
+import re as _re
+
+
+def _keyword_score(media_path: Path, sentence: str) -> int:
+    """Score how closely a media filename matches key concepts in the active narration sentence."""
+    stem = _re.sub(r"[^a-z0-9]+", " ", media_path.stem.lower())
+    tokens = {
+        w for w in _re.findall(r"[a-z]{3,}", sentence.lower())
+        if w not in {"the", "and", "for", "with", "from", "that", "this", "into", "are", "was", "has"}
+    }
+    return sum(1 for tok in tokens if tok in stem)
+
+
+def select_visual_for_sentence(
+    sentence: str,
+    pool: list[Path],
+    recent_ids: list[str],
+    cooldown: int = 4,
+) -> Path | None:
+    """Pick a non-repeating visual that best fits the current sentence, respecting cooldown."""
+    if not pool:
+        return None
+    fresh = [p for p in pool if str(p.resolve()) not in recent_ids[-cooldown:]]
+    candidates = fresh if fresh else pool
+    ranked = sorted(candidates, key=lambda p: _keyword_score(p, sentence), reverse=True)
+    chosen = ranked[0]
+    recent_ids.append(str(chosen.resolve()))
+    return chosen
+
+
 def _collect_presenter_clips(run_dir: str | Path) -> list[Path]:
     """Collect real presenter video clips from media/presenter or the run directory."""
     found: list[Path] = []
@@ -295,18 +325,22 @@ def _render_lower_third_overlay_png(
     caption: str,
     beat_index: int,
     total_beats: int,
+    show_brand: bool = False,
+    show_beat_tag: bool = False,
+    show_lower_third: bool = False,
 ) -> Path:
-    """Render a transparent 1280x720 lower-third HUD overlay PNG so text stays crisp over any background."""
+    """Render a transparent 1280x720 overlay PNG. Draws NOTHING unless the caller opts in."""
     import textwrap
     from PIL import Image, ImageDraw, ImageFont
 
     W, H = 1280, 720
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(overlay)
+    if not (show_brand or show_beat_tag or show_lower_third):
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        overlay.save(out_png)
+        return out_png
 
-    for y in range(int(H * 0.62), H):
-        alpha = int(215 * ((y - H * 0.62) / (H * 0.38)))
-        draw.line([(0, y), (W, y)], fill=(6, 10, 20, alpha))
+    draw = ImageDraw.Draw(overlay)
 
     def _font(size: int, bold: bool = False):
         candidates = (
@@ -323,27 +357,32 @@ def _render_lower_third_overlay_png(
     f_cap = _font(28, bold=True)
     f_meta = _font(15, bold=False)
 
-    label = tag.upper().replace("_", " ")
-    lb = draw.textbbox((0, 0), label, font=f_tag)
-    lw = lb[2] - lb[0]
-    draw.rounded_rectangle([34, 28, 34 + lw + 26, 62], radius=6, fill=(14, 165, 233, 235))
-    draw.text((47, 35), label, font=f_tag, fill=(255, 255, 255, 255))
+    if show_beat_tag:
+        label = tag.upper().replace("_", " ")
+        lb = draw.textbbox((0, 0), label, font=f_tag)
+        lw = lb[2] - lb[0]
+        draw.rounded_rectangle([34, 28, 34 + lw + 26, 62], radius=6, fill=(14, 165, 233, 235))
+        draw.text((47, 35), label, font=f_tag, fill=(255, 255, 255, 255))
 
-    draw.rounded_rectangle([W - 156, 28, W - 36, 60], radius=6, fill=(10, 15, 28, 195))
-    draw.text((W - 142, 35), "VERIFRAME", font=f_tag, fill=(226, 232, 240, 255))
+    if show_brand:
+        draw.rounded_rectangle([W - 156, 28, W - 36, 60], radius=6, fill=(10, 15, 28, 195))
+        draw.text((W - 142, 35), "VERIFRAME", font=f_tag, fill=(226, 232, 240, 255))
 
-    wrapped = textwrap.wrap(caption, width=56)[:2]
-    strap_h = 46 + len(wrapped) * 34
-    y_top = max(80, H - strap_h - 28)
-    draw.rectangle([36, y_top, 43, H - 28], fill=(56, 189, 248, 255))
-    ty = y_top + 4
-    for line in wrapped:
-        draw.text((60, ty), line, font=f_cap, fill=(248, 250, 252, 255))
-        ty += 34
-    draw.text((60, H - 52), topic.upper()[:52], font=f_meta, fill=(148, 163, 184, 255))
-
-    prog_w = int(W * (beat_index / max(1, total_beats)))
-    draw.rectangle([0, H - 5, prog_w, H], fill=(56, 189, 248, 255))
+    if show_lower_third:
+        for y in range(int(H * 0.62), H):
+            alpha = int(215 * ((y - H * 0.62) / (H * 0.38)))
+            draw.line([(0, y), (W, y)], fill=(6, 10, 20, alpha))
+        wrapped = textwrap.wrap(caption, width=56)[:2]
+        strap_h = 46 + len(wrapped) * 34
+        y_top = max(80, H - strap_h - 28)
+        draw.rectangle([36, y_top, 43, H - 28], fill=(56, 189, 248, 255))
+        ty = y_top + 4
+        for line in wrapped:
+            draw.text((60, ty), line, font=f_cap, fill=(248, 250, 252, 255))
+            ty += 34
+        draw.text((60, H - 52), topic.upper()[:52], font=f_meta, fill=(148, 163, 184, 255))
+        prog_w = int(W * (beat_index / max(1, total_beats)))
+        draw.rectangle([0, H - 5, prog_w, H], fill=(56, 189, 248, 255))
 
     out_png.parent.mkdir(parents=True, exist_ok=True)
     overlay.save(out_png)
@@ -354,6 +393,9 @@ def render_upgraded_briefing_mp4(
     run_dir: str = "runs/e2e_upgraded_quantum_valley",
     language: str = "en",
     cut_duration_sec: float = 3.0,
+    show_brand: bool = False,
+    show_beat_tag: bool = False,
+    show_lower_third: bool = False,
 ) -> dict:
     """
     Render video_dealing.json into 1280x720 MP4 + SRT using:
@@ -463,6 +505,9 @@ def render_upgraded_briefing_mp4(
                 caption=caption,
                 beat_index=idx,
                 total_beats=len(beats),
+                show_brand=show_brand,
+                show_beat_tag=show_beat_tag,
+                show_lower_third=show_lower_third,
             )
 
             n_cuts = max(1, math.ceil(dur / cut_duration_sec))
