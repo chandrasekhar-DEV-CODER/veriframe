@@ -361,6 +361,26 @@ def _render_lower_third_overlay_png(
     return out_png
 
 
+def _probe_media_seconds(media_path: Path) -> float:
+    import subprocess
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(media_path),
+            ],
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=15,
+        ).strip()
+        val = float(out)
+        return val if val > 0 else 0.0
+    except Exception:
+        return 0.0
+
+
 def render_upgraded_briefing_mp4(
     run_dir: str = "runs/e2e_upgraded_quantum_valley",
     language: str = "en",
@@ -621,25 +641,6 @@ def render_upgraded_briefing_mp4(
 
     manifest.save()
     
-def _probe_media_seconds(media_path: Path) -> float:
-    import subprocess
-    try:
-        out = subprocess.check_output(
-            [
-                "ffprobe", "-v", "error",
-                "-show_entries", "format=duration",
-                "-of", "default=noprint_wrappers=1:nokey=1",
-                str(media_path),
-            ],
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=15,
-        ).strip()
-        val = float(out)
-        return val if val > 0 else 0.0
-    except Exception:
-        return 0.0
-
     mp4_path = out_dir / "veriframe_upgraded.mp4"
     if has_ffmpeg and clip_paths:
         concat_file = beats_dir / "concat.txt"
