@@ -137,3 +137,9 @@ def test_extract_beat_visual_queries_uses_planned_queries():
     mapped = _extract_beat_visual_queries(beats, fallback_topic="Semiconductor Fab")
     assert mapped[1] == ["wafer fab aerial view"]
     assert mapped[2] == ["Semiconductor Fab"]
+
+def test_fetch_media_for_beat_queries_safe_fallback():
+    from veriframe.pipeline.parallel_orchestrator import _fetch_media_for_beat_queries
+
+    res = _fetch_media_for_beat_queries(["cleanroom wafer fabrication shot"], fallback_topic="Semiconductor Fab")
+    assert isinstance(res, list)

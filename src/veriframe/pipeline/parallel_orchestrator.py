@@ -402,6 +402,49 @@ def _synthesize_beat_audio_with_retry(spoken: str, mp3_path: Path, tts_fn, probe
 
 
 
+def _fetch_media_for_beat_queries(queries: list[str], fallback_topic: str = "", run_dir: Path | None = None) -> list[str]:
+    """
+    Use a beat's planned visual_queries to fetch or discover candidate media paths
+    via existing stock/media search helpers when available, returning non-empty paths.
+    """
+    effective_queries = [str(q).strip() for q in (queries or []) if str(q).strip()]
+    if not effective_queries and fallback_topic:
+        effective_queries = [str(fallback_topic).strip()]
+    if not effective_queries:
+        return []
+
+    collected: list[str] = []
+    try:
+        import importlib
+        for mod_name in ("veriframe.media.stock_fetcher", "veriframe.media.media_fetcher", "veriframe.media.visual_manifest"):
+            try:
+                mod = importlib.import_module(mod_name)
+            except Exception:
+                continue
+            for fn_name in ("fetch_stock_media", "search_stock_media", "fetch_media_for_queries", "get_media_for_query"):
+                fn = getattr(mod, fn_name, None)
+                if callable(fn):
+                    for q in effective_queries[:2]:
+                        try:
+                            res = fn(q, run_dir=run_dir) if "run_dir" in fn.__code__.co_varnames else fn(q)
+                            if isinstance(res, (list, tuple)):
+                                for item in res:
+                                    p_str = item.get("path") if isinstance(item, dict) else str(item)
+                                    if p_str and p_str not in collected:
+                                        collected.append(p_str)
+                            elif isinstance(res, dict) and res.get("path"):
+                                p_str = str(res["path"])
+                                if p_str not in collected:
+                                    collected.append(p_str)
+                        except Exception:
+                            continue
+                    if collected:
+                        return collected
+    except Exception:
+        pass
+    return collected
+
+
 def _extract_beat_visual_queries(beats: list, fallback_topic: str = "") -> dict[int, list[str]]:
     """Map 1-based beat index to planned visual_queries list with safe fallback."""
     out: dict[int, list[str]] = {}
@@ -551,6 +594,10 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
     has_ffmpeg = shutil.which("ffmpeg") is not None
 
     _beat_visual_queries = _extract_beat_visual_queries(beats, fallback_topic=topic)
+    _beat_fetched_media: dict[int, list[str]] = {
+        _b_idx: _fetch_media_for_beat_queries(_qs, fallback_topic=topic, run_dir=run_path)
+        for _b_idx, _qs in _beat_visual_queries.items()
+    }
     for idx, beat in enumerate(beats, start=1):
         spoken = str(beat.get("spoken") or "").strip()
         caption = str(beat.get("caption") or spoken).strip()
