@@ -1,3 +1,12 @@
+
+def _matches_phrase_or_token(norm_text: str, term: str) -> bool:
+    import re
+    t = re.sub(r"[._-]+", " ", (term or "").lower()).strip()
+    t = re.sub(r"\s+", " ", t)
+    if not t:
+        return False
+    return bool(re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", norm_text))
+
 import re
 from pathlib import Path
 from veriframe.config.providers import detect_providers
@@ -47,7 +56,8 @@ HARD_BLOCK_TERMS = (
 
 
 def is_blocked_by_name_or_text(label: str) -> bool:
-    low = (label or "").lower()
+    low = re.sub(r"[._-]+", " ", (label or "").lower())
+    low = re.sub(r"\s+", " ", low).strip()
     return any(re.search(r"(?<![a-z])" + re.escape(term) + r"(?![a-z])", low) for term in HARD_BLOCK_TERMS) or any(re.search(r"(?<![a-z])" + re.escape(term) + r"(?![a-z])", low) for term in EXTRA_VISUAL_BLOCK)
 
 def is_slide_or_ui_frame(img_path: str | Path) -> bool:

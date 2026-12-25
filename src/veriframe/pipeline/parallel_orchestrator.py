@@ -550,7 +550,10 @@ def render_upgraded_briefing_mp4(
                     chosen_video = presenter_clips[pres_cursor % len(presenter_clips)]
                     pres_cursor += 1
                 elif motion_clips and (c_idx % 2 == 0 or not candidate_imgs):
-                    chosen_video = manifest.pick_next(motion_clips, 0, is_video=True, cooldown=10) or motion_clips[vid_cursor % len(motion_clips)]
+                    chosen_video = (
+                        manifest.pick_next(motion_clips, total_cuts, is_video=True, cooldown=2)
+                        if len(motion_clips) > 3 else motion_clips[vid_cursor % len(motion_clips)]
+                    )
                     vid_cursor += 1
 
                 if chosen_video is not None:
@@ -576,7 +579,10 @@ def render_upgraded_briefing_mp4(
                         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     )
                 else:
-                    bg_img = manifest.pick_next(candidate_imgs, 1, is_video=False, cooldown=10) or candidate_imgs[img_cursor % len(candidate_imgs)]
+                    bg_img = (
+                        manifest.pick_next(candidate_imgs, total_cuts, is_video=False, cooldown=2)
+                        if len(candidate_imgs) > 4 else candidate_imgs[(img_cursor + c_idx) % len(candidate_imgs)]
+                    )
                     img_cursor += 1
                     frames = max(24, int(round(sub_dur * 24)))
                     if (total_cuts % 2) == 1:

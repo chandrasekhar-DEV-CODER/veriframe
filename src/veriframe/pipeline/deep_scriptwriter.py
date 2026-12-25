@@ -107,26 +107,32 @@ RESEARCH DOSSIER:
         p = Path(out_path)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    _t = payload.get("topic", topic) if isinstance(payload, dict) else topic
+    if isinstance(payload, dict):
+        for _k in ("beats", "script_beats"):
+            if isinstance(payload.get(_k), list):
+                payload[_k] = _ensure_non_empty_beats(payload[_k], _t)
     return payload
 
 def _ensure_non_empty_beats(beats: list[dict], topic: str) -> list[dict]:
-    if not beats:
+    clean_topic = (topic or "").strip() or "this briefing topic"
+    if not isinstance(beats, list) or not beats:
         return [
             {
                 "beat": "HOOK",
-                "spoken": f"What is actually driving recent developments around {topic}, and what do the available records show?",
+                "spoken": f"Here is what the current records show on {clean_topic}, and where key details remain open.",
             },
             {
                 "beat": "OUTRO",
-                "spoken": f"Coverage of {topic} remains active as further primary details and verified updates emerge.",
+                "spoken": f"Coverage of {clean_topic} will continue as verified primary updates become available.",
             },
         ]
     fixed = []
     for idx, b in enumerate(beats, start=1):
-        item = dict(b)
+        item = dict(b) if isinstance(b, dict) else {}
         spoken = str(item.get("spoken") or "").strip()
         if not spoken:
-            label = str(item.get("beat") or f"SECTION_{idx}")
-            item["spoken"] = f"In this part of the briefing on {topic} ({label}), verified details are still limited."
+            label = str(item.get("beat") or f"SECTION_{idx}").strip() or f"SECTION_{idx}"
+            item["spoken"] = f"In the {label} section on {clean_topic}, available records do not yet confirm additional details."
         fixed.append(item)
     return fixed
