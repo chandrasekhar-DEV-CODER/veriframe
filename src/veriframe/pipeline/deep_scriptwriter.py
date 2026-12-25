@@ -20,6 +20,27 @@ def _sanitize_spoken(text: str) -> str:
 
 
 
+
+def _clean_spoken_text(text: str, max_chars: int = 320) -> str:
+    """Strip RSS ' - Publisher' suffixes and trim on sentence/word boundary (never mid-word)."""
+    import re as _re
+    s = " ".join(str(text or "").split())
+    # Drop trailing " - Source Name" artifacts inside concatenated titles
+    s = _re.sub(r"\s+[-–—]\s+(?:Action Forex|NDTV Profit|Reuters|Bloomberg|CNBC|Economic Times|The Hindu|Livemint|PIB|Press Information Bureau)\b", ". ", s, flags=_re.IGNORECASE)
+    s = _re.sub(r"\s+[-–—]\s+[A-Z][A-Za-z0-9&\s]{2,24}$", "", s)
+    s = _re.sub(r"\.{2,}", ".", s).strip()
+    if len(s) <= max_chars:
+        return s
+    cut = s[:max_chars]
+    last_sent = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+    if last_sent >= int(max_chars * 0.5):
+        return cut[: last_sent + 1].strip()
+    last_space = cut.rfind(" ")
+    if last_space > 0:
+        cut = cut[:last_space].rstrip(" ,;:-")
+    return cut + ("." if cut and cut[-1] not in ".?!" else "")
+
+
 def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verification: dict, source_count: int) -> list[dict]:
     """Scale beat count (3 to 8) dynamically from story complexity, risks, and source density."""
     verified = claim_verification.get("verified_claims") or []
@@ -56,10 +77,10 @@ def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verificatio
 
     # Add EVIDENCE beat if we have strong verified cross-source claims
     if len(verified) >= 4:
-        top_ev = " ".join(str(c.get("claim", "")).strip() for c in verified[:2] if isinstance(c, dict))
+        top_ev = " ".join(_clean_spoken_text(c.get("claim", ""), 160) for c in verified[:2] if isinstance(c, dict))
         out.append({
             "tag": "EVIDENCE",
-            "spoken": f"Multiple sources corroborate key developments here: {top_ev[:260]}",
+            "spoken": f"Cross-source reporting confirms: {top_ev}",
         })
 
     # Add TIMELINE_AND_NUMBERS beat if contradictions/timelines/numeric spans exist
@@ -84,7 +105,7 @@ def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verificatio
     if source_count >= 12 or score >= 4:
         out.append({
             "tag": "STAKEHOLDER_IMPACT",
-            "spoken": f"With {source_count} sources tracking {topic}, policy execution, capital allocation, and downstream stakeholders face direct consequences over the coming quarters.",
+            "spoken": f"Across {source_count} tracked reports on {_clean_spoken_text(topic, 90)}, market participants and decision-makers are watching near-term data releases and policy signals closely.",
         })
 
     out.append(outro)
@@ -106,13 +127,13 @@ def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_
         for start_i in range(0, len(updated), batch_size):
             batch = updated[start_i : start_i + batch_size]
             draft_payload = [
-                {"tag": str(b.get("tag") or f"BEAT_{start_i + j + 1}").upper(), "spoken": str(b.get("spoken") or "")[:140]}
+                {"tag": str(b.get("tag") or f"BEAT_{start_i + j + 1}").upper(), "spoken": _clean_spoken_text(b.get("spoken") or "", 420)}
                 for j, b in enumerate(batch)
             ]
             prompt = (
                 f"Topic: {topic}\n"
                 f"Facts: {claims_summary[:280]}\n"
-                "Tighten each beat's 'spoken' text for a crisp news briefing. "
+                "Rewrite each beat's 'spoken' text as complete, natural broadcast sentences (no publisher suffixes, no mid-word cuts). "
                 'Return JSON object: {"beats": [{"tag": "...", "spoken": "..."}]}.\n'
                 f"Input: {json.dumps(draft_payload, ensure_ascii=False)}"
             )
