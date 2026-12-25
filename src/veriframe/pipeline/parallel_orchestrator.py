@@ -622,7 +622,7 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
 
     _beat_visual_queries = _extract_beat_visual_queries(beats, fallback_topic=topic)
     _beat_fetched_media: dict[int, list[str]] = {
-        _b_idx: _fetch_media_for_beat_queries(_qs, fallback_topic=topic, run_dir=run_path)
+        _b_idx: _fetch_media_for_beat_queries(_qs, fallback_topic=topic, run_dir=Path(run_dir))
         for _b_idx, _qs in _beat_visual_queries.items()
     }
     for idx, beat in enumerate(beats, start=1):
