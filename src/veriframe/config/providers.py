@@ -104,3 +104,94 @@ def get_omniroute_config() -> dict:
         "api_key": api_key or "omniroute-local",
         "model": model,
     }
+
+def resolve_engine_overrides(overrides: dict | None = None) -> dict:
+    """
+    Resolve optional UI picklist selections into safe runtime backends.
+    Always falls back cleanly to zero-cost local defaults if a selected
+    provider key/gateway is unavailable.
+    """
+    raw = overrides if isinstance(overrides, dict) else {}
+    routing = detect_providers()
+    omni = get_omniroute_config()
+
+    llm_choice = str(raw.get("llm") or "auto").strip().lower()
+    vision_choice = str(raw.get("vision") or "local").strip().lower()
+    video_choice = str(raw.get("video") or "stock").strip().lower()
+    tts_choice = str(raw.get("tts") or "edge_en").strip().lower()
+
+    fallbacks: list[str] = []
+
+    # 1. Script / LLM
+    if llm_choice == "gemini":
+        if getattr(routing, "has_gemini", False):
+            llm_backend, llm_model = "gemini", os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        else:
+            llm_backend, llm_model = "auto", "free-default"
+            fallbacks.append("llm:gemini->auto (missing GEMINI_API_KEY)")
+    elif llm_choice == "ollama":
+        llm_backend = "ollama"
+        llm_model = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+    elif llm_choice in ("omniroute_free", "omniroute_cheap"):
+        if omni.get("enabled"):
+            llm_backend = "omniroute"
+            llm_model = "auto/free" if llm_choice == "omniroute_free" else "auto/cheap"
+        else:
+            llm_backend, llm_model = "auto", "free-default"
+            fallbacks.append(f"llm:{llm_choice}->auto (OMNIROUTE_BASE_URL not set)")
+    else:
+        llm_backend = getattr(routing, "llm_backend", "auto")
+        llm_model = "free-default"
+
+    # 2. Vision Filter
+    if vision_choice == "gemini":
+        if getattr(routing, "has_gemini", False):
+            vision_backend = "gemini"
+        else:
+            vision_backend = "local_heuristic"
+            fallbacks.append("vision:gemini->local_heuristic (missing GEMINI_API_KEY)")
+    elif vision_choice == "omniroute":
+        if omni.get("enabled"):
+            vision_backend = "omniroute"
+        else:
+            vision_backend = "local_heuristic"
+            fallbacks.append("vision:omniroute->local_heuristic (OMNIROUTE_BASE_URL not set)")
+    else:
+        vision_backend = "local_heuristic"
+
+    # 3. Video / B-Roll
+    if video_choice == "veo":
+        has_veo = any(is_real_api_key(os.getenv(k, "")) for k in ("VEO_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"))
+        if has_veo:
+            video_backend = "veo"
+        else:
+            video_backend = "stock_ken_burns"
+            fallbacks.append("video:veo->stock_ken_burns (missing VEO/GEMINI key)")
+    else:
+        video_backend = "stock_ken_burns"
+
+    # 4. Voice / TTS
+    tts_map = {
+        "edge_en": ("edge-tts", "en-IN-NeerjaNeural"),
+        "edge_te": ("edge-tts", "te-IN-ShrutiNeural"),
+        "edge_hi": ("edge-tts", "hi-IN-SwaraNeural"),
+    }
+    if tts_choice == "elevenlabs":
+        if getattr(routing, "has_elevenlabs", False):
+            tts_backend, tts_voice = "elevenlabs", os.getenv("ELEVENLABS_VOICE_ID", "default")
+        else:
+            tts_backend, tts_voice = "edge-tts", "en-IN-NeerjaNeural"
+            fallbacks.append("tts:elevenlabs->edge-tts (missing ELEVENLABS_API_KEY)")
+    else:
+        tts_backend, tts_voice = tts_map.get(tts_choice, ("edge-tts", "en-IN-NeerjaNeural"))
+
+    return {
+        "llm_backend": llm_backend,
+        "llm_model": llm_model,
+        "vision_backend": vision_backend,
+        "video_backend": video_backend,
+        "tts_backend": tts_backend,
+        "tts_voice": tts_voice,
+        "fallbacks": fallbacks,
+        "is_zero_cost": llm_backend in ("auto", "ollama") and vision_backend == "local_heuristic" and video_backend == "stock_ken_burns" and tts_backend == "edge-tts",
+    }

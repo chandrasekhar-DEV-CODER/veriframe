@@ -37,6 +37,7 @@ def test_providers_zero_cost_fallback_without_keys(monkeypatch):
 def test_omniroute_config_opt_in(monkeypatch):
     from veriframe.config.providers import get_omniroute_config
 
+    monkeypatch.setattr("veriframe.config.providers._load_dotenv_if_present", lambda *a, **k: None)
     monkeypatch.delenv("OMNIROUTE_BASE_URL", raising=False)
     monkeypatch.delenv("OMNIROUTE_API_KEY", raising=False)
     monkeypatch.delenv("OMNIROUTE_MODEL", raising=False)
