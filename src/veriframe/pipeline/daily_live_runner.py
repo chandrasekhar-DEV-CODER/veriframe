@@ -256,6 +256,8 @@ def run_daily_live_briefing(
     out_dir = out_root / "output"
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    t_total = time.perf_counter()
+    t_dev = time.perf_counter()
     device = detect_device_profile()
     llm_status = ensure_ollama_model(device.llm_model, auto_download=auto_download_llm)
     feeds = select_feeds_for_request(topic, language=language, include_global=True, max_feeds=12)
@@ -313,6 +315,7 @@ def run_daily_live_briefing(
             "llm_backend": "ollama",
             "llm_model": device.llm_model,
         }
+    hybrid_index_sec = round(time.perf_counter() - t_index, 2)
     t_script = time.perf_counter()
     script = write_deep_documentary_script(
         dossier,
@@ -326,7 +329,10 @@ def run_daily_live_briefing(
     if render_mp4:
         broll_dir = out_dir / "broll"
         broll_dir.mkdir(parents=True, exist_ok=True)
+        t_broll = time.perf_counter()
         _fetch_live_broll_for_script(script, broll_dir, max_per_beat=3)
+        broll_sec = round(time.perf_counter() - t_broll, 2)
+        t_render = time.perf_counter()
         render_info = render_upgraded_briefing_mp4(
             run_dir=str(out_root),
             language=language,
