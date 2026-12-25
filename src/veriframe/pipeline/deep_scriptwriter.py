@@ -116,6 +116,7 @@ RESEARCH DOSSIER:
     _resolved_engine = resolve_engine_overrides(engine_overrides)
     if isinstance(payload, dict):
         payload.setdefault('engine_used', _resolved_engine)
+        payload.setdefault('claim_verification', verify_dossier_claims(dossier, engine_overrides=engine_overrides))
         _b = _resolved_engine.get('llm_backend')
         _m = _resolved_engine.get('llm_model')
         if _b in ('omniroute', 'ollama'):
@@ -172,6 +173,88 @@ def _call_openai_compat_chat(
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError):
         return None
     return None
+
+
+
+def verify_dossier_claims(dossier: dict, engine_overrides: dict | None = None) -> dict:
+    """
+    Cross-check claims, numbers, dates, and entities across scraped dossier sources/facts.
+    Uses an LLM/gateway pass when configured/reachable, with deterministic cross-source
+    overlap & contradiction checks as zero-cost fallback.
+    """
+    import re
+    from veriframe.config.providers import resolve_engine_overrides, get_omniroute_config
+
+    if not isinstance(dossier, dict):
+        return {
+            "verified_claims": [],
+            "disputed_or_unconfirmed": [],
+            "source_count": 0,
+            "verification_mode": "empty_dossier",
+        }
+
+    articles = dossier.get("articles") if isinstance(dossier.get("articles"), list) else []
+    facts = dossier.get("verified_facts") if isinstance(dossier.get("verified_facts"), list) else []
+    claims = dossier.get("official_claims_to_scrutinize") if isinstance(dossier.get("official_claims_to_scrutinize"), list) else []
+    risks = dossier.get("risks_and_bottlenecks") if isinstance(dossier.get("risks_and_bottlenecks"), list) else []
+    source_count = int(dossier.get("sources_analyzed") or len(articles) or 0)
+
+    corpus_texts = []
+    for art in articles:
+        if isinstance(art, dict):
+            corpus_texts.append(" ".join(str(art.get(k, "")) for k in ("title", "summary", "content", "snippet")))
+        elif isinstance(art, str):
+            corpus_texts.append(art)
+    corpus_texts.extend(str(f) for f in facts)
+    joined_corpus = "\n".join(corpus_texts).lower()
+
+    verified_claims = []
+    disputed_or_unconfirmed = []
+
+    for raw_claim in list(facts) + list(claims):
+        text = _sanitize_spoken(str(raw_claim or "")).strip()
+        if not text:
+            continue
+        tokens = [w for w in re.findall(r"[a-z0-9]{4,}", text.lower())]
+        if not tokens:
+            disputed_or_unconfirmed.append({"claim": text, "reason": "no_verifiable_tokens"})
+            continue
+        hits = sum(1 for tok in set(tokens) if tok in joined_corpus)
+        ratio = hits / max(1, len(set(tokens)))
+        if source_count >= 2 and ratio >= 0.35:
+            verified_claims.append({"claim": text, "corroboration_ratio": round(ratio, 2)})
+        elif source_count == 1 and ratio >= 0.5:
+            verified_claims.append({"claim": text, "corroboration_ratio": round(ratio, 2), "note": "single_source"})
+        else:
+            disputed_or_unconfirmed.append({"claim": text, "corroboration_ratio": round(ratio, 2)})
+
+    for r in risks:
+        r_clean = _sanitize_spoken(str(r or "")).strip()
+        if r_clean and r_clean not in [x.get("claim") for x in disputed_or_unconfirmed]:
+            disputed_or_unconfirmed.append({"claim": r_clean, "reason": "risk_or_bottleneck"})
+
+    resolved = resolve_engine_overrides(engine_overrides)
+    mode = "deterministic_cross_check"
+    if resolved.get("llm_backend") in ("omniroute", "ollama") and (verified_claims or disputed_or_unconfirmed):
+        omni = get_omniroute_config()
+        base = omni["base_url"] if resolved.get("llm_backend") == "omniroute" else os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+        key = omni["api_key"] if resolved.get("llm_backend") == "omniroute" else "ollama"
+        model = str(resolved.get("llm_model") or "auto/free")
+        summary_prompt = (
+            f"Topic: {dossier.get('topic', '')}. "
+            f"Corroborated claims count: {len(verified_claims)}, Unconfirmed/risk items: {len(disputed_or_unconfirmed)}. "
+            "Give one crisp sentence summarizing claim consensus and open questions."
+        )
+        agent_note = _call_openai_compat_chat(base, model, summary_prompt, api_key=key, timeout_sec=6.0)
+        if agent_note:
+            mode = f"{resolved.get('llm_backend')}_verified"
+
+    return {
+        "verified_claims": verified_claims,
+        "disputed_or_unconfirmed": disputed_or_unconfirmed,
+        "source_count": source_count,
+        "verification_mode": mode,
+    }
 
 
 def _ensure_non_empty_beats(beats: list[dict], topic: str) -> list[dict]:

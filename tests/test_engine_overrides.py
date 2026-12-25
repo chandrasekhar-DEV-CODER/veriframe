@@ -74,3 +74,24 @@ def test_openai_compat_caller_handles_unreachable_endpoint():
         timeout_sec=0.5,
     )
     assert out is None
+
+def test_verify_dossier_claims_corroborates_and_flags_unconfirmed():
+    from veriframe.pipeline.deep_scriptwriter import verify_dossier_claims, write_deep_documentary_script
+
+    dossier = {
+        "topic": "Dholera Semiconductor Fab",
+        "sources_analyzed": 2,
+        "articles": [
+            {"title": "Dholera Fab Construction", "summary": "Tata Electronics and PSMC advance semiconductor wafer facility in Dholera."},
+            {"title": "Wafer Capacity Update", "summary": "Dholera semiconductor project targets high-volume wafer fabrication."},
+        ],
+        "verified_facts": ["Tata Electronics and PSMC advance semiconductor wafer facility in Dholera."],
+        "official_claims_to_scrutinize": ["Unverified hypothetical quantum orbital fab on Mars"],
+        "risks_and_bottlenecks": ["Water supply scaling needs verification."],
+    }
+    report = verify_dossier_claims(dossier)
+    assert len(report["verified_claims"]) >= 1
+    assert any("Mars" in item["claim"] for item in report["disputed_or_unconfirmed"])
+
+    script = write_deep_documentary_script(dossier, run_nonce="claim-check")
+    assert "claim_verification" in script
