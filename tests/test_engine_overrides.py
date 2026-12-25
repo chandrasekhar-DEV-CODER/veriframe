@@ -108,3 +108,32 @@ def test_plan_beat_visual_queries_attaches_queries_per_beat():
     beats = res.get("beats") or []
     assert len(beats) == 4
     assert all(isinstance(b.get("visual_queries"), list) and len(b["visual_queries"]) >= 1 for b in beats)
+
+def test_verify_dossier_claims_flags_timeline_and_numeric_variations():
+    from veriframe.pipeline.deep_scriptwriter import verify_dossier_claims
+
+    dossier = {
+        "topic": "Dholera Semiconductor Fab",
+        "sources_analyzed": 2,
+        "articles": [
+            {"title": "2026 Launch Target", "summary": "Fab construction targets 2026 with 50000 wafers per month."},
+            {"title": "2028 Expansion Plan", "summary": "Second phase extends to 2028 with 100000 wafers per month."},
+        ],
+        "verified_facts": ["Fab construction targets 2026 with 50000 wafers per month."],
+        "official_claims_to_scrutinize": ["Second phase extends to 2028 with 100000 wafers per month."],
+    }
+    report = verify_dossier_claims(dossier)
+    assert "contradictions_and_timelines" in report
+    assert len(report["contradictions_and_timelines"]) >= 1
+
+
+def test_extract_beat_visual_queries_uses_planned_queries():
+    from veriframe.pipeline.parallel_orchestrator import _extract_beat_visual_queries
+
+    beats = [
+        {"tag": "HOOK", "spoken": "Opening line", "visual_queries": ["wafer fab aerial view"]},
+        {"tag": "REVEAL", "spoken": "Details line"},
+    ]
+    mapped = _extract_beat_visual_queries(beats, fallback_topic="Semiconductor Fab")
+    assert mapped[1] == ["wafer fab aerial view"]
+    assert mapped[2] == ["Semiconductor Fab"]

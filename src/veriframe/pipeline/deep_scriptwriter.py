@@ -176,6 +176,14 @@ def _call_openai_compat_chat(
 
 
 
+def _extract_numeric_and_year_tokens(text: str) -> tuple[set[str], set[str]]:
+    import re
+    s = str(text or "")
+    years = set(re.findall(r"\b(?:19\d{2}|20\d{2})\b", s))
+    nums = set(re.findall(r"\b\d+(?:\.\d+)?%?\b", s))
+    return years, nums
+
+
 def verify_dossier_claims(dossier: dict, engine_overrides: dict | None = None) -> dict:
     """
     Cross-check claims, numbers, dates, and entities across scraped dossier sources/facts.
@@ -249,9 +257,38 @@ def verify_dossier_claims(dossier: dict, engine_overrides: dict | None = None) -
         if agent_note:
             mode = f"{resolved.get('llm_backend')}_verified"
 
+    all_claim_texts = [item.get("claim", "") for item in (verified_claims + disputed_or_unconfirmed) if isinstance(item, dict)]
+    year_sets = []
+    num_sets = []
+    for c_txt in all_claim_texts:
+        yrs, nms = _extract_numeric_and_year_tokens(c_txt)
+        if yrs:
+            year_sets.append(yrs)
+        if nms:
+            num_sets.append(nms)
+
+    contradictions_and_timelines = []
+    distinct_years = sorted({y for ys in year_sets for y in ys})
+    if len(distinct_years) > 1:
+        contradictions_and_timelines.append({
+            "type": "timeline_span",
+            "years": distinct_years,
+            "note": f"Multiple years referenced across claims ({', '.join(distinct_years)}); verify exact milestones/dates.",
+        })
+
+    if len(num_sets) >= 2:
+        flat_nums = [n for ns in num_sets for n in ns]
+        if len(set(flat_nums)) > 1:
+            contradictions_and_timelines.append({
+                "type": "numeric_variation",
+                "values": sorted(set(flat_nums))[:12],
+                "note": "Distinct figures/metrics appear across claims; cross-check units, scopes, and timelines.",
+            })
+
     return {
         "verified_claims": verified_claims,
         "disputed_or_unconfirmed": disputed_or_unconfirmed,
+        "contradictions_and_timelines": contradictions_and_timelines,
         "source_count": source_count,
         "verification_mode": mode,
     }

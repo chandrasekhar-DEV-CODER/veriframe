@@ -401,6 +401,23 @@ def _synthesize_beat_audio_with_retry(spoken: str, mp3_path: Path, tts_fn, probe
     return last_dur
 
 
+
+def _extract_beat_visual_queries(beats: list, fallback_topic: str = "") -> dict[int, list[str]]:
+    """Map 1-based beat index to planned visual_queries list with safe fallback."""
+    out: dict[int, list[str]] = {}
+    clean_topic = str(fallback_topic or "").strip()
+    for idx, b in enumerate(beats or [], start=1):
+        if isinstance(b, dict):
+            vq = b.get("visual_queries")
+            if isinstance(vq, list) and vq:
+                cleaned = [str(q).strip() for q in vq if str(q).strip()]
+                if cleaned:
+                    out[idx] = cleaned
+                    continue
+        out[idx] = [clean_topic] if clean_topic else []
+    return out
+
+
 def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valley",
     language: str = "en",
     cut_duration_sec: float = 3.0,
@@ -533,6 +550,7 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
     motion_cuts_used = 0
     has_ffmpeg = shutil.which("ffmpeg") is not None
 
+    _beat_visual_queries = _extract_beat_visual_queries(beats, fallback_topic=topic)
     for idx, beat in enumerate(beats, start=1):
         spoken = str(beat.get("spoken") or "").strip()
         caption = str(beat.get("caption") or spoken).strip()
