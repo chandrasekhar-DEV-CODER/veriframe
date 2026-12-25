@@ -143,3 +143,14 @@ def test_fetch_media_for_beat_queries_safe_fallback():
 
     res = _fetch_media_for_beat_queries(["cleanroom wafer fabrication shot"], fallback_topic="Semiconductor Fab")
     assert isinstance(res, list)
+
+def test_select_beat_visual_pool_prioritizes_beat_media_and_deduplicates():
+    from veriframe.pipeline.parallel_orchestrator import _select_beat_visual_pool
+
+    beat_fetched = {1: ["beat1_a.jpg", "shared_1.jpg"]}
+    shared = ["shared_1.jpg", "shared_2.jpg"]
+    pool = _select_beat_visual_pool(1, beat_fetched, shared)
+    assert pool == ["beat1_a.jpg", "shared_1.jpg", "shared_2.jpg"]
+
+    fallback_pool = _select_beat_visual_pool(2, beat_fetched, shared)
+    assert fallback_pool == ["shared_1.jpg", "shared_2.jpg"]

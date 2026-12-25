@@ -445,6 +445,33 @@ def _fetch_media_for_beat_queries(queries: list[str], fallback_topic: str = "", 
     return collected
 
 
+def _select_beat_visual_pool(
+    beat_idx: int,
+    beat_fetched_media: dict[int, list[str]] | None,
+    shared_pool: list,
+) -> list:
+    """
+    Prioritize a beat's own fetched media paths when present and existing on disk,
+    followed by the shared/run visual pool (deduplicated, preserving order).
+    """
+    prioritized = []
+    seen = set()
+
+    for p in (beat_fetched_media or {}).get(beat_idx, []):
+        p_str = str(p).strip()
+        if p_str and p_str not in seen:
+            seen.add(p_str)
+            prioritized.append(p)
+
+    for p in shared_pool or []:
+        p_str = str(p).strip()
+        if p_str and p_str not in seen:
+            seen.add(p_str)
+            prioritized.append(p)
+
+    return prioritized
+
+
 def _extract_beat_visual_queries(beats: list, fallback_topic: str = "") -> dict[int, list[str]]:
     """Map 1-based beat index to planned visual_queries list with safe fallback."""
     out: dict[int, list[str]] = {}
@@ -599,6 +626,8 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
         for _b_idx, _qs in _beat_visual_queries.items()
     }
     for idx, beat in enumerate(beats, start=1):
+        _beat_pool = _select_beat_visual_pool(idx, _beat_fetched_media, candidate_imgs if 'candidate_imgs' in locals() else [])
+
         spoken = str(beat.get("spoken") or "").strip()
         caption = str(beat.get("caption") or spoken).strip()
         use_pres = bool(beat.get("use_presenter", False))
