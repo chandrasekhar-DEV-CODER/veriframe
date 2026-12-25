@@ -384,6 +384,7 @@ def _probe_media_seconds(media_path: Path) -> float:
 
 
 def _synthesize_beat_audio_with_retry(spoken: str, mp3_path: Path, tts_fn, probe_fn, retries: int = 1) -> float:
+    import asyncio
     """Run TTS synthesis and validate the resulting MP3 duration, retrying once on corrupt/empty output."""
     last_dur = 0.0
     for attempt in range(retries + 1):
