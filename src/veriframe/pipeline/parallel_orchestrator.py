@@ -588,6 +588,18 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
 
     manifest = VisualManifest(out_dir / "used_visual_manifest.json")
     if "candidate_imgs" in locals():
+        from veriframe.media.verification_router import verify_asset_with_priority
+        _filtered_imgs = []
+        for _img_p in candidate_imgs:
+            _v = verify_asset_with_priority(
+                topic=str(locals().get("topic") or "").strip(),
+                claim_or_caption=_img_p.stem.replace("_", " "),
+                image_path=_img_p,
+            )
+            if _v.get("passed"):
+                _filtered_imgs.append(_img_p)
+        if _filtered_imgs:
+            candidate_imgs = _filtered_imgs
         candidate_imgs = [
             p for p in candidate_imgs
             if not is_blocked_by_name_or_text(p.name) and not is_slide_or_ui_frame(p)
