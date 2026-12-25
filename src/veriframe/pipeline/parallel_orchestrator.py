@@ -280,11 +280,6 @@ def _collect_presenter_clips(run_dir: str | Path) -> list[Path]:
     if presenter_dir.is_dir():
         for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm"):
             found.extend(presenter_dir.glob(ext))
-    _resolved_engine = resolve_engine_overrides(engine_overrides)
-    if language == 'en' and _resolved_engine.get('tts_voice'):
-        _override_voice = _resolved_engine['tts_voice']
-    else:
-        _override_voice = None
     run_path = Path(run_dir)
     if run_path.exists():
         for ext in ("presenter*.mp4", "presenter*.mov"):
@@ -447,6 +442,11 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
     beats_dir = out_dir / "upgraded_beats"
     beats_dir.mkdir(parents=True, exist_ok=True)
 
+    _resolved_engine = resolve_engine_overrides(engine_overrides)
+    if language == 'en' and _resolved_engine.get('tts_voice'):
+        _override_voice = _resolved_engine['tts_voice']
+    else:
+        _override_voice = None
     presenter_clips = _collect_presenter_clips(run_dir)
 
     motion_clips = sorted(

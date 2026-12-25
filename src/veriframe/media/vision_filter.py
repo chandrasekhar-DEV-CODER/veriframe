@@ -20,12 +20,84 @@ _BAD_TOKENS = (
 )
 
 
+
+def _verify_image_via_omniroute(image_path: Path, topic: str) -> dict | None:
+    """
+    Optional OpenAI-compatible vision check via OmniRoute when vision_backend == 'omniroute'.
+    Returns a relevance dict or None if unavailable/unreachable so local checks proceed safely.
+    """
+    import base64
+    import json
+    import urllib.error
+    import urllib.request
+    from veriframe.config.providers import get_omniroute_config
+
+    cfg = get_omniroute_config()
+    if not cfg.get("enabled"):
+        return None
+    try:
+        raw_bytes = image_path.read_bytes()
+        if not raw_bytes or len(raw_bytes) > 4_000_000:
+            return None
+        b64 = base64.b64encode(raw_bytes).decode("ascii")
+        ext = image_path.suffix.lower().lstrip(".") or "jpeg"
+        if ext == "jpg":
+            ext = "jpeg"
+        url = f"{cfg['base_url'].rstrip('/')}/chat/completions"
+        prompt_text = (
+            f"Topic: {topic}. Does this image directly match the topic without being "
+            "a generic stock photo, watermarked graphic, or unrelated scene? "
+            'Reply ONLY with JSON: {"relevant": true, "reason": "short"}'
+        )
+        payload = {
+            "model": cfg.get("model", "auto/free"),
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt_text},
+                        {"type": "image_url", "image_url": {"url": f"data:image/{ext};base64,{b64}"}},
+                    ],
+                }
+            ],
+            "temperature": 0.1,
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {cfg.get('api_key', 'omniroute-local')}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=8.0) as resp:
+            body = json.loads(resp.read().decode("utf-8", errors="replace"))
+            content = (((body.get("choices") or [{}])[0]).get("message") or {}).get("content", "")
+            start, end = content.find("{"), content.rfind("}")
+            if start != -1 and end != -1:
+                parsed = json.loads(content[start:end + 1])
+                if isinstance(parsed, dict) and "relevant" in parsed:
+                    return {
+                        "relevant": bool(parsed["relevant"]),
+                        "source": "omniroute_vision",
+                        "reason": str(parsed.get("reason", "")),
+                    }
+    except (OSError, urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError):
+        return None
+    return None
+
+
 def verify_image_relevance(image_path: str | Path, topic: str, engine_overrides: dict | None = None) -> dict:
     """Strict visual relevance gate using Gemini Vision when keyed, else local heuristic."""
     from veriframe.config.providers import resolve_engine_overrides
     resolved = resolve_engine_overrides(engine_overrides)
     routing = detect_providers()
     use_gemini_vision = (resolved.get('vision_backend') == 'gemini')
+    if resolved.get('vision_backend') == 'omniroute':
+        _omni_verdict = _verify_image_via_omniroute(Path(image_path), topic)
+        if _omni_verdict is not None:
+            return _omni_verdict
     p = Path(image_path)
     if not p.exists() or p.stat().st_size < 15000:
         return {"accepted": False, "mode": routing.vision_backend, "reason": "missing_or_too_small"}
