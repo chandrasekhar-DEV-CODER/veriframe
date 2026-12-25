@@ -341,7 +341,16 @@ def run_daily_live_briefing(
             show_lower_third=False,
         )
 
-    return {
+    _stage_timings = {
+        "device_probe_sec": round(locals().get("device_probe_sec", 0.0), 2),
+        "crawl_sec": round(locals().get("crawl_sec", 0.0), 2),
+        "hybrid_index_sec": round(locals().get("hybrid_index_sec", 0.0), 2),
+        "script_sec": script_sec,
+        "broll_sec": round(locals().get("broll_sec", 0.0), 2),
+        "render_sec": round(time.perf_counter() - locals()["t_render"], 2) if "t_render" in locals() else 0.0,
+        "total_sec": round(time.perf_counter() - t_total, 2),
+    }
+    _result_payload = {
         "run_dir": str(out_root),
         "device_tier": device.tier,
         "selected_llm": device.llm_model,
@@ -351,5 +360,8 @@ def run_daily_live_briefing(
         "beats_generated": len(script.get("beats", [])),
         "engine_used": script.get("engine_used"),
         "script_sec": script_sec,
+        "stage_timings_sec": _stage_timings,
         "render": render_info,
     }
+    (out_dir / "run_telemetry.json").write_text(json.dumps(_result_payload, indent=2), encoding="utf-8")
+    return _result_payload

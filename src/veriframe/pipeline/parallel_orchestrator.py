@@ -514,7 +514,7 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
 
     deal = json.loads(deal_path.read_text(encoding="utf-8"))
     topic = str(deal.get("topic") or "Briefing")
-    beats = deal.get("script_beats") or deal.get("beats") or []
+    beats = deal.get("beats") or deal.get("script_beats") or []
     if not beats:
         raise ValueError("video_dealing.json has no script_beats.")
 

@@ -278,6 +278,7 @@ RESEARCH DOSSIER:
                     _tag = str(_b.get('tag') or f'BEAT_{_idx+1}')
                     _b['visual_queries'] = [f"{_t} {_tag.lower().replace('_', ' ')} documentary footage", f"{_t} news report"]
             payload['beats'] = _dyn
+            payload['script_beats'] = _dyn
             payload['beat_count_reason'] = f"dynamic_importance_scaled(sources={_src_cnt}, beats={len(_dyn)})"
         _b = _resolved_engine.get('llm_backend')
         _m = _resolved_engine.get('llm_model')
