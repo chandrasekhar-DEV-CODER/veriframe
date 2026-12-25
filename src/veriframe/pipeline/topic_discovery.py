@@ -25,6 +25,13 @@ RSS_FEEDS: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
+
+_NOISE_PATTERNS = re.compile(
+    r"(\$\d+|\d+%\s*off|bundle|deal[s]?|discount|coupon|promo|"
+    r"buy now|limited time|horoscope|gift guide|black friday|cyber monday)",
+    re.IGNORECASE,
+)
+
 _STOPWORDS = {
     "the", "and", "for", "with", "from", "that", "this", "over", "into", "after",
     "amid", "says", "said", "will", "new", "more", "than", "about", "what", "how",
@@ -63,7 +70,7 @@ def _fetch_rss_items(feed_name: str, url: str, timeout_sec: float = 10.0, limit:
             # Strip trailing " - Source Name" added by Google News RSS
             if " - " in title:
                 title = title.rsplit(" - ", 1)[0].strip()
-            if len(title) >= 18:
+            if len(title) >= 18 and not _NOISE_PATTERNS.search(title):
                 items.append({"feed": feed_name, "title": title, "link": link, "pubDate": pub})
     except Exception:
         return []
