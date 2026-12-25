@@ -559,18 +559,25 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
 
     veo_clips_generated = 0
     import os as _os
-    _auto_veo = bool(_os.getenv('GOOGLE_CLOUD_PROJECT', '').strip()) if use_veo is None else bool(use_veo)
+    from veriframe.media.open_video_router import generate_beat_clip_with_router, is_video_api_approved
+    _has_api_key = bool(_os.getenv('GEMINI_API_KEY', '').strip() or _os.getenv('GOOGLE_CLOUD_PROJECT', '').strip())
+    _auto_veo = _has_api_key and is_video_api_approved(use_veo)
+    _run_topic = str(locals().get('topic') or '').strip()
     if _auto_veo:
-        from veriframe.media.open_video_router import generate_beat_clip_with_router
-        veo_dir = out_dir / "broll_video"
+        veo_dir = out_dir / 'broll_video'
         for b_idx, beat in enumerate(beats, start=1):
-            spoken_line = str(beat.get("spoken") or "").strip()
+            spoken_line = str(beat.get('spoken') or '').strip()
             if not spoken_line:
                 continue
             ref_img = candidate_imgs[b_idx - 1] if (b_idx - 1) < len(candidate_imgs) else None
-            veo_prompt = f"Cinematic documentary b-roll, clean realistic visuals, no text overlays, no watermarks: {topic}. {spoken_line}"
-            out_veo = veo_dir / f"clip_veo_{b_idx:02d}.mp4"
-            res_clip, _route = generate_beat_clip_with_router(veo_prompt, out_veo, reference_image=ref_img)
+            veo_prompt = f'Cinematic documentary b-roll, clean realistic visuals, no text overlays, no watermarks: {_run_topic}. {spoken_line}'
+            out_veo = veo_dir / f'clip_veo_{b_idx:02d}.mp4'
+            res_clip, _route = generate_beat_clip_with_router(
+                veo_prompt,
+                out_veo,
+                reference_image=ref_img,
+                allow_api=_auto_veo,
+            )
             if res_clip is not None:
                 veo_clips_generated += 1
                 motion_clips.insert(0, res_clip)
