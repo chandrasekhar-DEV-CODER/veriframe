@@ -387,6 +387,24 @@ def _probe_media_seconds(media_path: Path) -> float:
         return 0.0
 
 
+
+def _synthesize_beat_audio_with_retry(spoken: str, mp3_path: Path, tts_fn, probe_fn, retries: int = 1) -> float:
+    """Run TTS synthesis and validate the resulting MP3 duration, retrying once on corrupt/empty output."""
+    last_dur = 0.0
+    for attempt in range(retries + 1):
+        try:
+            asyncio.run(tts_fn(spoken, mp3_path))
+            if mp3_path.exists() and mp3_path.stat().st_size > 256:
+                dur = float(probe_fn(mp3_path) or 0.0)
+                if dur > 0.1:
+                    return dur
+                last_dur = dur
+        except Exception:
+            if attempt >= retries:
+                raise
+    return last_dur
+
+
 def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valley",
     language: str = "en",
     cut_duration_sec: float = 3.0,
@@ -514,6 +532,13 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
     motion_cuts_used = 0
     has_ffmpeg = shutil.which("ffmpeg") is not None
 
+    from veriframe.media.vision_filter import score_asset_topic_relevance
+    candidate_imgs = sorted(
+        candidate_imgs,
+        key=lambda p: score_asset_topic_relevance(Path(p).name, topic),
+        reverse=True,
+    )
+
     for idx, beat in enumerate(beats, start=1):
         spoken = str(beat.get("spoken") or "").strip()
         caption = str(beat.get("caption") or spoken).strip()
@@ -522,8 +547,7 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
             continue
 
         mp3_path = beats_dir / f"beat_{idx:02d}.mp3"
-        asyncio.run(_tts(spoken, mp3_path))
-        dur = _probe_dur(mp3_path)
+        dur = _synthesize_beat_audio_with_retry(spoken, mp3_path, _tts, _probe_dur, retries=1)
 
         srt_lines.append(f"{idx}\n{_fmt_srt_time(cursor)} --> {_fmt_srt_time(cursor + dur)}\n{spoken}\n")
         cursor += dur
