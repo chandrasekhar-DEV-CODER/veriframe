@@ -567,6 +567,7 @@ def render_upgraded_briefing_mp4(
                     subprocess.run(
                         [
                             "ffmpeg", "-y",
+                            "-ss", f"{((total_cuts * 7) % 30):.1f}",
                             "-stream_loop", "-1", "-i", str(chosen_video),
                             "-i", str(overlay_png),
                             "-filter_complex", fc,
