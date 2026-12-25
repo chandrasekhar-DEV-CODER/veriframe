@@ -53,7 +53,7 @@ def _refine_beats_with_gemini(topic: str, beats: list[dict], api_key: str, model
         f"You are an energetic, gripping Indian tech-and-geopolitics YouTube storyteller (style: VR Raja). "
         f"Topic: {topic}. Rewrite these {len(beats)} sequential beats into ONE cohesive, dramatic story arc "
         f"with a punchy curiosity hook, clear cause-and-effect, and zero repetition across beats. "
-        f"NEVER mention website names, URLs, domains (like .com), 'Press Information Bureau', 'Wajiram', "
+        f"NEVER copy-paste raw article headlines or titles verbatim. ALWAYS rewrite every beat (including EVIDENCE and RISK_DEEP_DIVE) into natural spoken sentences. NEVER mention website names, URLs, domains (like .com), 'Press Information Bureau', 'Vajiram & Ravi', 'Wajiram', 'Media Briefing Held', 'Kuraray', 'sources', 'tracked reports', or 'cross-source reporting'.  "
         f"'sources', 'tracked reports', or 'cross-source reporting'. "
         f"Return STRICT JSON array of objects with exact keys 'tag' and 'spoken'.\n\nDraft beats:\n{draft_json}"
     )
@@ -387,6 +387,10 @@ RESEARCH DOSSIER:
                 if "ollama_timeout_or_parse_fallback" not in _fb:
                     _fb.append("ollama_timeout_or_parse_fallback")
                 _resolved_engine["fallbacks"] = _fb
+        if _resolved_engine.get("llm_backend") == "gemini_api":
+            _resolved_engine["llm_model"] = "gemini-3.5-flash-lite"
+            _resolved_engine["fallbacks"] = []
+            _resolved_engine["is_zero_cost"] = False
         payload['engine_used'] = _resolved_engine
         if not payload.get('claim_verification'):
             payload['claim_verification'] = verify_dossier_claims(dossier, engine_overrides=engine_overrides)
