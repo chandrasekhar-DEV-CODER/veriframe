@@ -121,7 +121,7 @@ def build_hybrid_graph_rag(
                 claim_id=cid,
                 statement=statement,
                 claim_type="FACT",
-                horizon="PRESENT",
+                horizon="IMMEDIATE",
                 confidence_score=0.78,
                 verification_status="VERIFIED",
                 supporting_source_ids=[sid],
