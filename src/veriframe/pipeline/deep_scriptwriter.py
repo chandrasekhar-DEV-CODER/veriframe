@@ -91,8 +91,8 @@ def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verificatio
     return out[:8]
 
 
-def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 35.0) -> tuple[list[dict], bool]:
-    """Refine dynamically scaled beats in compact batches via local Ollama. Returns (beats, used_ollama)."""
+def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 55.0) -> tuple[list[dict], bool]:
+    """Refine dynamically scaled beats in 2-beat batches using Ollama JSON mode. Returns (beats, used_ollama)."""
     try:
         import urllib.request
         base_url = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
@@ -101,23 +101,27 @@ def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_
 
         updated = [dict(b) for b in beats]
         any_changed = False
-        batch_size = 4
+        batch_size = 2
 
         for start_i in range(0, len(updated), batch_size):
             batch = updated[start_i : start_i + batch_size]
-            tags_vec = [str(b.get("tag") or f"BEAT_{start_i + j + 1}").upper() for j, b in enumerate(batch)]
-            num_predict = min(640, max(256, len(batch) * 120))
+            draft_payload = [
+                {"tag": str(b.get("tag") or f"BEAT_{start_i + j + 1}").upper(), "spoken": str(b.get("spoken") or "")[:140]}
+                for j, b in enumerate(batch)
+            ]
             prompt = (
                 f"Topic: {topic}\n"
-                f"Facts: {claims_summary[:360]}\n"
-                f"Tighten spoken narration for {tags_vec} and return ONLY a JSON array of {{'tag','spoken'}}:\n"
-                f"{json.dumps([{'tag': b.get('tag'), 'spoken': b.get('spoken', '')[:140]} for b in batch], ensure_ascii=False)}"
+                f"Facts: {claims_summary[:280]}\n"
+                "Tighten each beat's 'spoken' text for a crisp news briefing. "
+                'Return JSON object: {"beats": [{"tag": "...", "spoken": "..."}]}.\n'
+                f"Input: {json.dumps(draft_payload, ensure_ascii=False)}"
             )
             req_body = json.dumps({
                 "model": model,
                 "messages": [{"role": "user", "content": prompt}],
+                "format": "json",
                 "stream": False,
-                "options": {"temperature": 0.2, "num_predict": num_predict},
+                "options": {"temperature": 0.2, "num_ctx": 2048, "num_predict": 260},
             }).encode("utf-8")
             req = urllib.request.Request(
                 f"{base_url}/api/chat",
@@ -128,30 +132,16 @@ def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_
             with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
                 raw_resp = json.loads(resp.read().decode("utf-8"))
             content = ((raw_resp.get("message") or {}).get("content") or "").strip()
-            if content.startswith("```"):
-                lines = [ln for ln in content.splitlines() if not ln.strip().startswith("```")]
-                content = "\n".join(lines).strip()
-
-            parsed_items: list[dict] = []
-            lb, rb = content.find("["), content.rfind("]")
-            if lb != -1 and rb != -1 and rb > lb:
-                cand = json.loads(content[lb : rb + 1])
-                if isinstance(cand, list):
-                    parsed_items = [x for x in cand if isinstance(x, dict)]
-            if not parsed_items:
-                ob, cb = content.find("{"), content.rfind("}")
-                if ob != -1 and cb != -1 and cb > ob:
-                    cand_obj = json.loads(content[ob : cb + 1])
-                    if isinstance(cand_obj, dict):
-                        parsed_items = [cand_obj]
-            if not parsed_items:
+            parsed = json.loads(content)
+            items = parsed.get("beats") if isinstance(parsed, dict) else (parsed if isinstance(parsed, list) else [])
+            if not isinstance(items, list):
                 continue
 
-            by_tag = {str(item.get("tag", "")).upper(): str(item.get("spoken", "")).strip() for item in parsed_items}
+            by_tag = {str(it.get("tag", "")).upper(): str(it.get("spoken", "")).strip() for it in items if isinstance(it, dict)}
             for j, nb in enumerate(batch):
                 tag = str(nb.get("tag") or f"BEAT_{start_i + j + 1}").upper()
-                new_spoken = by_tag.get(tag) or (parsed_items[j].get("spoken", "").strip() if j < len(parsed_items) else "")
-                if new_spoken and len(new_spoken) >= 10:
+                new_spoken = by_tag.get(tag) or (items[j].get("spoken", "").strip() if j < len(items) and isinstance(items[j], dict) else "")
+                if new_spoken and len(new_spoken) >= 12:
                     nb["spoken"] = new_spoken
                     any_changed = True
 
