@@ -363,7 +363,19 @@ RESEARCH DOSSIER:
             _claims_txt = "; ".join(
                 str(c.get("claim", "")) for c in (payload.get("claim_verification") or {}).get("verified_claims", [])[:5] if isinstance(c, dict)
             )
-            _refined, _used_oll = _refine_beats_with_ollama(_t, payload["beats"], _ov_model, _claims_txt)
+            import os as _os
+            _gemini_key = (_os.environ.get("GEMINI_API_KEY") or "").strip()
+            _gem_beats = _refine_beats_with_gemini(_t, payload["beats"], _gemini_key) if _gemini_key else None
+            if _gem_beats:
+                payload["beats"] = _gem_beats
+                payload["script_beats"] = _gem_beats
+                _resolved_engine["llm_backend"] = "gemini_api"
+                _resolved_engine["llm_model"] = "gemini-3.5-flash-lite"
+                _resolved_engine["fallbacks"] = []
+                _resolved_engine["is_zero_cost"] = False
+                _refined, _used_oll = payload["beats"], False
+            else:
+                _refined, _used_oll = _refine_beats_with_ollama(_t, payload["beats"], _ov_model, _claims_txt)
             payload["beats"] = _refined
             _resolved_engine = dict(_resolved_engine)
             _resolved_engine["llm_model"] = _ov_model
