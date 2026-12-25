@@ -32,4 +32,4 @@ def test_providers_zero_cost_fallback_without_keys(monkeypatch):
     assert not is_real_api_key("   ")
     assert not is_real_api_key("YOUR_API_KEY_HERE")
     caps = detect_providers()
-    assert isinstance(caps, dict)
+    assert hasattr(caps, 'llm_backend') and hasattr(caps, 'tts_backend')
