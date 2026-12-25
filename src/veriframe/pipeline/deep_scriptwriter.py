@@ -103,20 +103,21 @@ RESEARCH DOSSIER:
         "beats": beats,
         "script_beats": beats,
     }
-    if out_path:
-        p = Path(out_path)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     _t = payload.get("topic", topic) if isinstance(payload, dict) else topic
-    if isinstance(payload, dict):
-        for _k in ("beats", "script_beats"):
-            if isinstance(payload.get(_k), list):
-                payload[_k] = plan_beat_visual_queries(_t, _ensure_non_empty_beats(payload[_k], _t), engine_overrides=engine_overrides)
     from veriframe.config.providers import resolve_engine_overrides
     _resolved_engine = resolve_engine_overrides(engine_overrides)
     if isinstance(payload, dict):
-        payload.setdefault('engine_used', _resolved_engine)
-        payload.setdefault('claim_verification', verify_dossier_claims(dossier, engine_overrides=engine_overrides))
+        for _k in ("beats", "script_beats"):
+            if isinstance(payload.get(_k), list):
+                _planned = plan_beat_visual_queries(_t, _ensure_non_empty_beats(payload[_k], _t), engine_overrides=engine_overrides)
+                for _idx, _b in enumerate(_planned):
+                    if isinstance(_b, dict) and not _b.get("visual_queries"):
+                        _tag = str(_b.get("tag") or _b.get("beat") or f"BEAT_{_idx+1}")
+                        _b["visual_queries"] = [f"{_t} {_tag.lower().replace('_', ' ')} documentary footage", f"{_t} news report"]
+                payload[_k] = _planned
+        payload['engine_used'] = _resolved_engine
+        if not payload.get('claim_verification'):
+            payload['claim_verification'] = verify_dossier_claims(dossier, engine_overrides=engine_overrides)
         _b = _resolved_engine.get('llm_backend')
         _m = _resolved_engine.get('llm_model')
         if _b in ('omniroute', 'ollama'):
@@ -128,6 +129,10 @@ RESEARCH DOSSIER:
             _reply = _call_openai_compat_chat(_base, str(_m or 'auto/free'), f'Summarize documentary briefing topic: {topic}', api_key=_key, timeout_sec=8.0)
             if _reply:
                 payload['gateway_summary'] = _reply
+    if out_path:
+        p = Path(out_path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return payload
 
 
