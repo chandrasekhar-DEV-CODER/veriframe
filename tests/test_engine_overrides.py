@@ -95,3 +95,16 @@ def test_verify_dossier_claims_corroborates_and_flags_unconfirmed():
 
     script = write_deep_documentary_script(dossier, run_nonce="claim-check")
     assert "claim_verification" in script
+
+def test_plan_beat_visual_queries_attaches_queries_per_beat():
+    from veriframe.pipeline.deep_scriptwriter import write_deep_documentary_script
+
+    dossier = {
+        "topic": "Dholera Semiconductor Fab",
+        "sources_analyzed": 1,
+        "verified_facts": ["Semiconductor wafer fabrication plant planned in Dholera special investment region."],
+    }
+    res = write_deep_documentary_script(dossier, run_nonce="visual-q-check")
+    beats = res.get("beats") or []
+    assert len(beats) == 4
+    assert all(isinstance(b.get("visual_queries"), list) and len(b["visual_queries"]) >= 1 for b in beats)

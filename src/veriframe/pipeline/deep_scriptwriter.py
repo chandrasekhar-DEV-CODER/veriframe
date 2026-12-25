@@ -111,7 +111,7 @@ RESEARCH DOSSIER:
     if isinstance(payload, dict):
         for _k in ("beats", "script_beats"):
             if isinstance(payload.get(_k), list):
-                payload[_k] = _ensure_non_empty_beats(payload[_k], _t)
+                payload[_k] = plan_beat_visual_queries(_t, _ensure_non_empty_beats(payload[_k], _t), engine_overrides=engine_overrides)
     from veriframe.config.providers import resolve_engine_overrides
     _resolved_engine = resolve_engine_overrides(engine_overrides)
     if isinstance(payload, dict):
@@ -255,6 +255,61 @@ def verify_dossier_claims(dossier: dict, engine_overrides: dict | None = None) -
         "source_count": source_count,
         "verification_mode": mode,
     }
+
+
+
+def plan_beat_visual_queries(topic: str, beats: list, engine_overrides: dict | None = None) -> list:
+    import os
+    """
+    Generate concrete per-beat visual/b-roll search queries grounded in each beat's
+    tag and spoken content rather than repeating only a broad topic string.
+    """
+    import re
+    from veriframe.config.providers import resolve_engine_overrides, get_omniroute_config
+
+    clean_topic = _sanitize_spoken(str(topic or "")).strip() or "investigative briefing"
+    keywords = [w for w in re.findall(r"[A-Za-z0-9]{3,}", clean_topic) if w.lower() not in {"the", "and", "for", "with", "from"}]
+    core_terms = " ".join(keywords[:4]) or clean_topic
+
+    tag_hints = {
+        "HOOK": f"{core_terms} wide establishing shot news documentary",
+        "REVEAL": f"{core_terms} facilities operations technology close up",
+        "REALITY_CHECK": f"{core_terms} infrastructure construction challenges site",
+        "OUTRO": f"{core_terms} industry workforce community impact",
+    }
+
+    planned = []
+    for idx, b in enumerate(beats or [], start=1):
+        if not isinstance(b, dict):
+            continue
+        tag = str(b.get("tag") or f"BEAT_{idx}").upper()
+        spoken = _sanitize_spoken(str(b.get("spoken") or "")).strip()
+        focus_words = [w for w in re.findall(r"[A-Za-z0-9]{4,}", spoken) if w.lower() not in {"that", "this", "with", "from", "have", "were", "into", "their"}]
+        focus_phrase = " ".join(focus_words[:3])
+        base_q = tag_hints.get(tag, f"{core_terms} documentary scene")
+        queries = [base_q]
+        if focus_phrase:
+            queries.append(f"{core_terms} {focus_phrase}")
+        item = dict(b)
+        item["visual_queries"] = queries[:2]
+        planned.append(item)
+
+    resolved = resolve_engine_overrides(engine_overrides)
+    if resolved.get("llm_backend") in ("omniroute", "ollama") and planned:
+        omni = get_omniroute_config()
+        base = omni["base_url"] if resolved.get("llm_backend") == "omniroute" else os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+        key = omni["api_key"] if resolved.get("llm_backend") == "omniroute" else "ollama"
+        model = str(resolved.get("llm_model") or "auto/free")
+        q_prompt = (
+            f"Topic: {clean_topic}. "
+            f"Beats: {[p.get('tag') for p in planned]}. "
+            "Suggest one concise b-roll search phrase for a documentary in a single line."
+        )
+        extra_q = _call_openai_compat_chat(base, model, q_prompt, api_key=key, timeout_sec=6.0)
+        if extra_q and planned:
+            planned[0]["visual_queries"] = [planned[0]["visual_queries"][0], _sanitize_spoken(extra_q)[:80]]
+
+    return planned
 
 
 def _ensure_non_empty_beats(beats: list[dict], topic: str) -> list[dict]:
