@@ -52,6 +52,25 @@ def _fetch_pexels_clips(query: str, out_dir: Path, max_clips: int) -> list[Path]
     return saved
 
 
+
+def _is_relevant_wiki_video(title: str, url: str, topic: str) -> bool:
+    """Reject .webm slides/lectures and require .mp4 + topic keyword overlap."""
+    low_url = (url or "").lower().split("?", 1)[0]
+    if low_url.endswith(".webm") or ".webm" in low_url:
+        return False
+    if not low_url.endswith(".mp4"):
+        return False
+    stop = {"and", "the", "for", "with", "from", "into", "over", "under", "2025", "2026", "news", "live", "missions", "mission"}
+    topic_tokens = {
+        tok.strip(".,:;!?()[]{}\"'").lower()
+        for tok in (topic or "").split()
+        if len(tok.strip(".,:;!?()[]{}\"'")) >= 3 and tok.strip(".,:;!?()[]{}\"'").lower() not in stop
+    }
+    if not topic_tokens:
+        return True
+    haystack = f"{title or ''} {low_url}".lower()
+    return any(tok in haystack for tok in topic_tokens)
+
 def _fetch_wikimedia_videos(queries: list[str], out_dir: Path, max_clips: int) -> list[Path]:
     """Zero-cost real motion video fallback from Wikimedia Commons (no API key needed)."""
     saved: list[Path] = []
@@ -117,4 +136,10 @@ def fetch_stock_video_clips(
             max_clips=max_clips - len(clips),
         )
         clips.extend(wiki_clips)
+    for _stale in Path(out_dir).glob('*.webm'):
+        try:
+            _stale.unlink()
+        except OSError:
+            pass
+    saved = [c for c in saved if not str(c).lower().endswith('.webm')]
     return clips
