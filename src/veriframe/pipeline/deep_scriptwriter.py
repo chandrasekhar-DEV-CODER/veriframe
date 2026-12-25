@@ -17,6 +17,60 @@ def _sanitize_spoken(text: str) -> str:
     return cleaned.strip(" ,;")
 
 
+
+def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 25.0) -> tuple[list[dict], bool]:
+    """Use local Ollama model to tighten beat narration while preserving structure. Returns (beats, used_ollama)."""
+    try:
+        import urllib.request
+        base_url = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
+        if base_url.endswith("/v1"):
+            base_url = base_url[:-3]
+        prompt = (
+            f"You are an investigative news script editor for topic: {topic}.\n"
+            f"Key facts/claims: {claims_summary[:800]}\n"
+            "Return ONLY a valid JSON list of 4 objects with keys 'tag' and 'spoken' "
+            "(tags: HOOK, REVEAL, REALITY_CHECK, OUTRO). Keep each 'spoken' concise, factual, "
+            "and suitable for a 2-minute spoken briefing.\n"
+            f"Draft beats: {json.dumps([{'tag': b.get('tag'), 'spoken': b.get('spoken', '')[:320]} for b in beats[:4]], ensure_ascii=False)}"
+        )
+        req_body = json.dumps({
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
+            "options": {"temperature": 0.3, "num_predict": 900},
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"{base_url}/api/chat",
+            data=req_body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            raw_resp = json.loads(resp.read().decode("utf-8"))
+        content = ((raw_resp.get("message") or {}).get("content") or "").strip()
+        start = content.find("[")
+        end = content.rfind("]")
+        if start == -1 or end == -1 or end <= start:
+            return beats, False
+        parsed = json.loads(content[start : end + 1])
+        if not isinstance(parsed, list) or not parsed:
+            return beats, False
+        by_tag = {str(item.get("tag", "")).upper(): str(item.get("spoken", "")).strip() for item in parsed if isinstance(item, dict)}
+        updated = []
+        changed = False
+        for idx, b in enumerate(beats):
+            nb = dict(b)
+            tag = str(nb.get("tag") or f"BEAT_{idx+1}").upper()
+            new_spoken = by_tag.get(tag) or (parsed[idx].get("spoken", "").strip() if idx < len(parsed) and isinstance(parsed[idx], dict) else "")
+            if new_spoken and len(new_spoken) >= 40:
+                nb["spoken"] = new_spoken
+                changed = True
+            updated.append(nb)
+        return (updated, True) if changed else (beats, False)
+    except Exception:
+        return beats, False
+
+
 def write_deep_documentary_script(dossier: dict, out_path: str | Path | None = None, run_nonce: str | None = None, engine_overrides: dict | None = None) -> dict:
     """
     Generate an in-depth 4-beat investigative documentary script (VR Raja / explainer depth)
@@ -115,6 +169,23 @@ RESEARCH DOSSIER:
                         _tag = str(_b.get("tag") or _b.get("beat") or f"BEAT_{_idx+1}")
                         _b["visual_queries"] = [f"{_t} {_tag.lower().replace('_', ' ')} documentary footage", f"{_t} news report"]
                 payload[_k] = _planned
+        _ov_backend = (engine_overrides or {}).get("llm_backend")
+        _ov_model = (engine_overrides or {}).get("llm_model") or "qwen2.5:3b-instruct"
+        if _ov_backend == "ollama" and isinstance(payload.get("beats"), list):
+            _claims_txt = "; ".join(
+                str(c.get("claim", "")) for c in (payload.get("claim_verification") or {}).get("verified_claims", [])[:5] if isinstance(c, dict)
+            )
+            _refined, _used_oll = _refine_beats_with_ollama(_t, payload["beats"], _ov_model, _claims_txt)
+            payload["beats"] = _refined
+            _resolved_engine = dict(_resolved_engine)
+            _resolved_engine["llm_model"] = _ov_model
+            if _used_oll:
+                _resolved_engine["llm_backend"] = "ollama"
+            else:
+                _fb = list(_resolved_engine.get("fallbacks") or [])
+                if "ollama_timeout_or_parse_fallback" not in _fb:
+                    _fb.append("ollama_timeout_or_parse_fallback")
+                _resolved_engine["fallbacks"] = _fb
         payload['engine_used'] = _resolved_engine
         if not payload.get('claim_verification'):
             payload['claim_verification'] = verify_dossier_claims(dossier, engine_overrides=engine_overrides)
