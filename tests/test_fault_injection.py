@@ -33,3 +33,20 @@ def test_providers_zero_cost_fallback_without_keys(monkeypatch):
     assert not is_real_api_key("YOUR_API_KEY_HERE")
     caps = detect_providers()
     assert hasattr(caps, 'llm_backend') and hasattr(caps, 'tts_backend')
+
+def test_omniroute_config_opt_in(monkeypatch):
+    from veriframe.config.providers import get_omniroute_config
+
+    monkeypatch.delenv("OMNIROUTE_BASE_URL", raising=False)
+    monkeypatch.delenv("OMNIROUTE_API_KEY", raising=False)
+    monkeypatch.delenv("OMNIROUTE_MODEL", raising=False)
+    off_cfg = get_omniroute_config()
+    assert off_cfg["enabled"] is False
+    assert off_cfg["model"] == "auto/free"
+
+    monkeypatch.setenv("OMNIROUTE_BASE_URL", "http://localhost:20128/v1/")
+    monkeypatch.setenv("OMNIROUTE_MODEL", "auto/cheap")
+    on_cfg = get_omniroute_config()
+    assert on_cfg["enabled"] is True
+    assert on_cfg["base_url"] == "http://localhost:20128/v1"
+    assert on_cfg["model"] == "auto/cheap"

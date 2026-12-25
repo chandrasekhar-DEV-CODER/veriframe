@@ -91,3 +91,16 @@ def describe_active_capabilities() -> dict:
         "ai_video_veo": "vertex_veo_3.1" if os.getenv("GOOGLE_CLOUD_PROJECT", "").strip() else "disabled_local_broll",
         "tts_voice": "edge_tts_free",
     }
+
+def get_omniroute_config() -> dict:
+    """Return optional local/BYOK OmniRoute gateway config without breaking zero-cost defaults."""
+    _load_dotenv_if_present()
+    base_url = os.getenv("OMNIROUTE_BASE_URL", "").strip().rstrip("/")
+    api_key = os.getenv("OMNIROUTE_API_KEY", "").strip()
+    model = os.getenv("OMNIROUTE_MODEL", "auto/free").strip() or "auto/free"
+    return {
+        "enabled": bool(base_url),
+        "base_url": base_url or "http://localhost:20128/v1",
+        "api_key": api_key or "omniroute-local",
+        "model": model,
+    }
