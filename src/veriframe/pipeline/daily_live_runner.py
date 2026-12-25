@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from urllib.parse import urlparse
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -97,12 +98,17 @@ def build_hybrid_graph_rag(
     for idx, art in enumerate(articles, start=1):
         url = (art.get("url") or f"about:blank#{idx}").strip()
         sid = "src_" + hashlib.sha1(url.encode("utf-8")).hexdigest()[:10]
+        excerpt_txt = str(art.get("full_text") or art.get("summary") or art.get("title") or "").strip()[:500]
+        domain_val = (urlparse(url).netloc or str(art.get("publisher") or "web")).lower()
+        content_hash_val = hashlib.sha256(f"{url}|{art.get('title','')}|{excerpt_txt}".encode("utf-8")).hexdigest()[:16]
         src = SourceDoc(
             source_id=sid,
             url=url,
+            domain=domain_val,
             title=str(art.get("title") or "Untitled"),
             publisher=str(art.get("publisher") or "web"),
-            snippet=str(art.get("summary") or "")[:400],
+            excerpt=excerpt_txt,
+            content_hash=content_hash_val,
             credibility_weight=0.85,
             bot_or_spam_risk=0.05,
         )
