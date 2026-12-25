@@ -18,7 +18,7 @@ def _sanitize_spoken(text: str) -> str:
 
 
 
-def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 25.0) -> tuple[list[dict], bool]:
+def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 45.0) -> tuple[list[dict], bool]:
     """Use local Ollama model to tighten beat narration while preserving structure. Returns (beats, used_ollama)."""
     try:
         import urllib.request
@@ -31,13 +31,13 @@ def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_
             "Return ONLY a valid JSON list of 4 objects with keys 'tag' and 'spoken' "
             "(tags: HOOK, REVEAL, REALITY_CHECK, OUTRO). Keep each 'spoken' concise, factual, "
             "and suitable for a 2-minute spoken briefing.\n"
-            f"Draft beats: {json.dumps([{'tag': b.get('tag'), 'spoken': b.get('spoken', '')[:320]} for b in beats[:4]], ensure_ascii=False)}"
+            f"Draft beats: {json.dumps([{'tag': b.get('tag'), 'spoken': b.get('spoken', '')[:280]} for b in beats[:4]], ensure_ascii=False)}"
         )
         req_body = json.dumps({
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
-            "options": {"temperature": 0.3, "num_predict": 900},
+            "options": {"temperature": 0.25, "num_predict": 900},
         }).encode("utf-8")
         req = urllib.request.Request(
             f"{base_url}/api/chat",
@@ -48,28 +48,40 @@ def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_
         with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
             raw_resp = json.loads(resp.read().decode("utf-8"))
         content = ((raw_resp.get("message") or {}).get("content") or "").strip()
-        start = content.find("[")
-        end = content.rfind("]")
-        if start == -1 or end == -1 or end <= start:
+        if content.startswith("```"):
+            lines = [ln for ln in content.splitlines() if not ln.strip().startswith("```")]
+            content = "\n".join(lines).strip()
+
+        parsed_items: list[dict] = []
+        lb, rb = content.find("["), content.rfind("]")
+        if lb != -1 and rb != -1 and rb > lb:
+            cand = json.loads(content[lb : rb + 1])
+            if isinstance(cand, list):
+                parsed_items = [x for x in cand if isinstance(x, dict)]
+        if not parsed_items:
+            ob, cb = content.find("{"), content.rfind("}")
+            if ob != -1 and cb != -1 and cb > ob:
+                cand_obj = json.loads(content[ob : cb + 1])
+                if isinstance(cand_obj, dict):
+                    parsed_items = [cand_obj]
+
+        if not parsed_items:
             return beats, False
-        parsed = json.loads(content[start : end + 1])
-        if not isinstance(parsed, list) or not parsed:
-            return beats, False
-        by_tag = {str(item.get("tag", "")).upper(): str(item.get("spoken", "")).strip() for item in parsed if isinstance(item, dict)}
+
+        by_tag = {str(item.get("tag", "")).upper(): str(item.get("spoken", "")).strip() for item in parsed_items}
         updated = []
         changed = False
         for idx, b in enumerate(beats):
             nb = dict(b)
             tag = str(nb.get("tag") or f"BEAT_{idx+1}").upper()
-            new_spoken = by_tag.get(tag) or (parsed[idx].get("spoken", "").strip() if idx < len(parsed) and isinstance(parsed[idx], dict) else "")
-            if new_spoken and len(new_spoken) >= 40:
+            new_spoken = by_tag.get(tag) or (parsed_items[idx].get("spoken", "").strip() if idx < len(parsed_items) else "")
+            if new_spoken and len(new_spoken) >= 10:
                 nb["spoken"] = new_spoken
                 changed = True
             updated.append(nb)
         return (updated, True) if changed else (beats, False)
     except Exception:
         return beats, False
-
 
 def write_deep_documentary_script(dossier: dict, out_path: str | Path | None = None, run_nonce: str | None = None, engine_overrides: dict | None = None) -> dict:
     """
