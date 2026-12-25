@@ -63,3 +63,14 @@ def test_pipeline_modules_accept_engine_overrides():
     )
     assert res.get("engine_used", {}).get("llm_backend") == "ollama"
     assert res.get("engine_used", {}).get("tts_voice") == "te-IN-ShrutiNeural"
+
+def test_openai_compat_caller_handles_unreachable_endpoint():
+    from veriframe.pipeline.deep_scriptwriter import _call_openai_compat_chat
+
+    out = _call_openai_compat_chat(
+        "http://127.0.0.1:59999/v1",
+        "auto/free",
+        "Test prompt",
+        timeout_sec=0.5,
+    )
+    assert out is None

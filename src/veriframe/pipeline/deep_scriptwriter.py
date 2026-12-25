@@ -116,7 +116,63 @@ RESEARCH DOSSIER:
     _resolved_engine = resolve_engine_overrides(engine_overrides)
     if isinstance(payload, dict):
         payload.setdefault('engine_used', _resolved_engine)
+        _b = _resolved_engine.get('llm_backend')
+        _m = _resolved_engine.get('llm_model')
+        if _b in ('omniroute', 'ollama'):
+            import os
+            from veriframe.config.providers import get_omniroute_config
+            _omni = get_omniroute_config()
+            _base = _omni['base_url'] if _b == 'omniroute' else os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434/v1')
+            _key = _omni['api_key'] if _b == 'omniroute' else 'ollama'
+            _reply = _call_openai_compat_chat(_base, str(_m or 'auto/free'), f'Summarize documentary briefing topic: {topic}', api_key=_key, timeout_sec=8.0)
+            if _reply:
+                payload['gateway_summary'] = _reply
     return payload
+
+
+def _call_openai_compat_chat(
+    base_url: str,
+    model: str,
+    prompt: str,
+    api_key: str = "omniroute-local",
+    timeout_sec: float = 20.0,
+) -> str | None:
+    """
+    Lightweight zero-dependency OpenAI-compatible chat completion caller for
+    local gateways like OmniRoute (http://localhost:20128/v1) or Ollama (/v1).
+    Returns assistant content string or None on any network/HTTP/parse issue.
+    """
+    import json
+    import urllib.error
+    import urllib.request
+
+    url = f"{base_url.rstrip('/')}/chat/completions"
+    body = json.dumps(
+        {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.3,
+        }
+    ).encode("utf-8")
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key or 'local'}",
+    }
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            data = json.loads(raw)
+            choices = data.get("choices") or []
+            if choices and isinstance(choices[0], dict):
+                msg = choices[0].get("message") or {}
+                content = msg.get("content")
+                if isinstance(content, str) and content.strip():
+                    return content.strip()
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError):
+        return None
+    return None
+
 
 def _ensure_non_empty_beats(beats: list[dict], topic: str) -> list[dict]:
     clean_topic = (topic or "").strip() or "this briefing topic"
