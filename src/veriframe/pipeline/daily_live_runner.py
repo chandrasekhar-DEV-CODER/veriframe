@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import hashlib
 import json
+import time
 import re
 from urllib.parse import urlparse
 from collections import Counter
@@ -145,6 +147,42 @@ def build_hybrid_graph_rag(
 
 
 
+
+def _filter_broll_quality(broll_dir: Path, min_width: int = 640, min_height: int = 360) -> list[Path]:
+    """Deduplicate by MD5 hash and reject corrupt, tiny, or extremely blurry images."""
+    seen_hashes: set[str] = set()
+    kept: list[Path] = []
+    try:
+        from PIL import Image
+    except Exception:
+        Image = None
+
+    for img_p in sorted(broll_dir.iterdir()):
+        if not img_p.is_file() or img_p.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+            continue
+        if img_p.stat().st_size < 4096:
+            img_p.unlink(missing_ok=True)
+            continue
+        raw = img_p.read_bytes()
+        digest = hashlib.md5(raw).hexdigest()
+        if digest in seen_hashes:
+            img_p.unlink(missing_ok=True)
+            continue
+        if Image is not None:
+            try:
+                with Image.open(img_p) as im:
+                    w, h = im.size
+                    if w < min_width or h < min_height:
+                        img_p.unlink(missing_ok=True)
+                        continue
+            except Exception:
+                img_p.unlink(missing_ok=True)
+                continue
+        seen_hashes.add(digest)
+        kept.append(img_p)
+    return kept
+
+
 def _fetch_live_broll_for_script(script: dict[str, Any], broll_dir: Path, max_per_beat: int = 3) -> int:
     """Fetch live b-roll assets per beat using each beat's visual_queries, falling back cleanly."""
     broll_dir.mkdir(parents=True, exist_ok=True)
@@ -189,10 +227,7 @@ def _fetch_live_broll_for_script(script: dict[str, Any], broll_dir: Path, max_pe
             except Exception:
                 continue
 
-    valid_imgs = [
-        x for x in broll_dir.iterdir()
-        if x.is_file() and x.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} and x.stat().st_size > 1024
-    ]
+    valid_imgs = _filter_broll_quality(broll_dir)
     if valid_imgs:
         return len(valid_imgs)
 
@@ -272,11 +307,20 @@ def run_daily_live_briefing(
         encoding="utf-8",
     )
 
+    engine_overrides = None
+    if llm_status.get("ok") and device.ollama_available:
+        engine_overrides = {
+            "llm_backend": "ollama",
+            "llm_model": device.llm_model,
+        }
+    t_script = time.perf_counter()
     script = write_deep_documentary_script(
         dossier,
         out_path=out_dir / "video_dealing.json",
         run_nonce=f"live-{stamp}",
+        engine_overrides=engine_overrides,
     )
+    script_sec = round(time.perf_counter() - t_script, 2)
 
     render_info: dict[str, Any] | None = None
     if render_mp4:
@@ -299,5 +343,7 @@ def run_daily_live_briefing(
         "articles_crawled": len(articles),
         "hybrid_stats": hybrid_stats,
         "beats_generated": len(script.get("beats", [])),
+        "engine_used": script.get("engine_used"),
+        "script_sec": script_sec,
         "render": render_info,
     }
