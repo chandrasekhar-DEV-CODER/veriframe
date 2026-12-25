@@ -167,14 +167,23 @@ def run_daily_live_briefing(
         snapshot_path=out_dir / "knowledge_graph.json",
     )
 
+    summaries = [str(a.get("summary") or a.get("title") or "").strip() for a in articles if (a.get("summary") or a.get("title"))]
+    risk_hits = [s[:220] for s in summaries if re.search(r"(delay|risk|challenge|bottleneck|import|cost|shortage|concern|gap)", s, re.I)][:4]
+    if not risk_hits and len(summaries) >= 2:
+        risk_hits = [s[:220] for s in summaries[2:4]]
+    claim_hits = [s[:220] for s in summaries if re.search(r"(target|plan|announce|will|expect|project|202\d|203\d)", s, re.I)][:4]
+    if not claim_hits and summaries:
+        claim_hits = [s[:220] for s in summaries[:2]]
+    impact_hits = [s[:220] for s in summaries if re.search(r"(job|worker|student|consumer|industry|market|company|investor|state|india)", s, re.I)][:3]
+    if not impact_hits:
+        impact_hits = [f"Industry stakeholders, workforce, and domestic supply chains impacted by {topic}."]
+
     dossier = {
         "topic": topic,
         "sources_analyzed": len(articles),
         "rss_feeds_selected": [f.name for f in feeds],
         "device_tier": device.tier,
         "selected_llm": device.llm_model,
-        "omniroute_enabled": device.omniroute_enabled,
-        "omniroute_base_url": device.omniroute_base_url,
         "omniroute_enabled": device.omniroute_enabled,
         "omniroute_base_url": device.omniroute_base_url,
         "selected_vision": device.vision_model,
@@ -186,10 +195,12 @@ def run_daily_live_briefing(
         "key_numbers_and_specs": [
             a.get("summary", "")[:220] for a in articles if re.search(r"\d+", a.get("summary", ""))
         ][:4],
-        "official_claims_to_scrutinize": [],
-        "risks_and_bottlenecks": [],
-        "affected_groups": [],
-        "unanswered_questions": [],
+        "official_claims_to_scrutinize": claim_hits,
+        "risks_and_bottlenecks": risk_hits,
+        "affected_groups": impact_hits,
+        "unanswered_questions": [
+            f"How closely will execution timelines and supply-chain readiness match announced targets for {topic}?"
+        ],
     }
     (out_dir / "research_dossier.json").write_text(
         json.dumps(dossier, indent=2, ensure_ascii=False),
