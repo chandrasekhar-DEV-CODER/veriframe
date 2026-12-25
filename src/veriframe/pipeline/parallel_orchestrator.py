@@ -533,13 +533,6 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
     motion_cuts_used = 0
     has_ffmpeg = shutil.which("ffmpeg") is not None
 
-    from veriframe.media.vision_filter import score_asset_topic_relevance
-    candidate_imgs = sorted(
-        candidate_imgs,
-        key=lambda p: score_asset_topic_relevance(Path(p).name, topic),
-        reverse=True,
-    )
-
     for idx, beat in enumerate(beats, start=1):
         spoken = str(beat.get("spoken") or "").strip()
         caption = str(beat.get("caption") or spoken).strip()

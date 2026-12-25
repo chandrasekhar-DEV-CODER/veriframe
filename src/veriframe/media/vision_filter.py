@@ -166,36 +166,3 @@ def is_slide_or_ui_frame(img_path: str | Path) -> bool:
     return False
 
 EXTRA_VISUAL_BLOCK = ("debris", "litter", "trash", "floor", "booth", "scrubber", "epi info", "shape of bits")
-
-GENERIC_OFFTOPIC_TERMS = (
-    "hillside", "telecom tower", "broadcast tower", "office facade",
-    "modern building", "corporate building", "lawn", "walkway",
-    "generic campus", "scenic view", "sunset", "mountain", "lake",
-)
-
-
-def score_asset_topic_relevance(label: str, topic: str) -> float:
-    """
-    Zero-cost heuristic score [0.0, 1.0] measuring how well an asset filename/title
-    matches the target topic while penalizing generic/off-topic scenery.
-    """
-    norm_label = re.sub(r"[._-]+", " ", (label or "").lower())
-    norm_label = re.sub(r"\s+", " ", norm_label).strip()
-    norm_topic = re.sub(r"[._-]+", " ", (topic or "").lower())
-    norm_topic = re.sub(r"\s+", " ", norm_topic).strip()
-
-    if not norm_label:
-        return 0.0
-    if is_blocked_by_name_or_text(norm_label):
-        return 0.0
-    if any(t in norm_label for t in GENERIC_OFFTOPIC_TERMS):
-        return 0.05
-
-    topic_tokens = {w for w in norm_topic.split() if len(w) >= 3}
-    if not topic_tokens:
-        return 0.5
-    label_tokens = {w for w in norm_label.split() if len(w) >= 3}
-    overlap = len(topic_tokens & label_tokens)
-    if overlap == 0:
-        return 0.25
-    return min(1.0, 0.4 + 0.2 * overlap)
