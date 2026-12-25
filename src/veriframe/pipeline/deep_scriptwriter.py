@@ -21,6 +21,23 @@ def _sanitize_spoken(text: str) -> str:
 
 
 
+
+def _filter_on_topic_claims(topic: str, claims: list[dict]) -> list[dict]:
+    """Drop off-topic sidebar claims (e.g., Silver/USDJPY inside a EUR/USD or AI story)."""
+    import re as _re
+    t_words = {w for w in _re.findall(r"[a-z0-9]{4,}", topic.lower()) if w not in {"with", "from", "that", "this", "before", "after", "under", "could", "over", "into", "about", "what", "will"}}
+    if not t_words:
+        return claims
+    kept = []
+    for c in claims:
+        if not isinstance(c, dict):
+            continue
+        txt = str(c.get("claim", "")).lower()
+        if any(w in txt for w in t_words):
+            kept.append(c)
+    return kept if kept else claims
+
+
 def _clean_spoken_text(text: str, max_chars: int = 320) -> str:
     """Strip RSS publisher tags (with or without hyphen), dedupe repeated phrases, and trim cleanly."""
     import re as _re
@@ -101,7 +118,7 @@ def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verificatio
         notes = " ".join(str(c.get("note", "")).strip() for c in contras[:2] if isinstance(c, dict))
         out.append({
             "tag": "TIMELINE_CHECK",
-            "spoken": f"Cross-checking dates and figures across reports reveals important context: {notes[:240]}",
+            "spoken": f"Looking across the timeline and reported numbers: {notes[:240]}",
         })
 
     out.append(reality)
@@ -125,7 +142,7 @@ def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verificatio
     return out[:8]
 
 
-def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 55.0) -> tuple[list[dict], bool]:
+def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 90.0) -> tuple[list[dict], bool]:
     """Refine dynamically scaled beats in 2-beat batches using Ollama JSON mode. Returns (beats, used_ollama)."""
     try:
         import urllib.request
@@ -474,7 +491,7 @@ def verify_dossier_claims(dossier: dict, engine_overrides: dict | None = None) -
         contradictions_and_timelines.append({
             "type": "timeline_span",
             "years": distinct_years,
-            "note": f"Multiple years referenced across claims ({', '.join(distinct_years)}); verify exact milestones/dates.",
+            "note": f"Reports reference developments spanning {', '.join(distinct_years)}); showing how the story evolved over time.",
         })
 
     if len(num_sets) >= 2:
@@ -483,7 +500,7 @@ def verify_dossier_claims(dossier: dict, engine_overrides: dict | None = None) -
             contradictions_and_timelines.append({
                 "type": "numeric_variation",
                 "values": sorted(set(flat_nums))[:12],
-                "note": "Distinct figures/metrics appear across claims; cross-check units, scopes, and timelines.",
+                "note": "Different reports highlight slightly different metrics, so exact scope matters.",
             })
 
     return {
