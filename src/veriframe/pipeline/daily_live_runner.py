@@ -315,7 +315,7 @@ def run_daily_live_briefing(
             "llm_backend": "ollama",
             "llm_model": device.llm_model,
         }
-    hybrid_index_sec = round(time.perf_counter() - t_index, 2)
+    hybrid_index_sec = round(time.perf_counter() - locals().get("t_index", t_total), 2)
     t_script = time.perf_counter()
     script = write_deep_documentary_script(
         dossier,

@@ -27,8 +27,8 @@ RSS_FEEDS: dict[str, list[tuple[str, str]]] = {
 
 
 _NOISE_PATTERNS = re.compile(
-    r"(\$\d+|\d+%\s*off|bundle|deal[s]?|discount|coupon|promo|"
-    r"buy now|limited time|horoscope|gift guide|black friday|cyber monday)",
+    r"(\$\d+|\b\d+%\s*off\b|\bbundle\b|\bdeal[s]?\b|\bdiscount\b|\bcoupon\b|\bpromo\b|"
+    r"\bbuy now\b|\blimited time\b|\bhoroscope\b|\bgift guide\b|\bblack friday\b|\bcyber monday\b)",
     re.IGNORECASE,
 )
 
