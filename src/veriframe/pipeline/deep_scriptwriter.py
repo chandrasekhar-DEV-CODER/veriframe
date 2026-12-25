@@ -22,18 +22,31 @@ def _sanitize_spoken(text: str) -> str:
 
 
 def _clean_spoken_text(text: str, max_chars: int = 320) -> str:
-    """Strip RSS ' - Publisher' suffixes and trim on sentence/word boundary (never mid-word)."""
+    """Strip RSS publisher tags (with or without hyphen), dedupe repeated phrases, and trim cleanly."""
     import re as _re
     s = " ".join(str(text or "").split())
-    # Drop trailing " - Source Name" artifacts inside concatenated titles
-    s = _re.sub(r"\s+[-–—]\s+(?:Action Forex|NDTV Profit|Reuters|Bloomberg|CNBC|Economic Times|The Hindu|Livemint|PIB|Press Information Bureau)\b", ". ", s, flags=_re.IGNORECASE)
-    s = _re.sub(r"\s+[-–—]\s+[A-Z][A-Za-z0-9&\s]{2,24}$", "", s)
-    s = _re.sub(r"\.{2,}", ".", s).strip()
+    pub_pat = r"(?:\s*[-–—]\s*|\s+)(?:Action Forex|NDTV Profit|Reuters|Bloomberg|CNBC|Economic Times|The Hindu|Livemint|PIB|Press Information Bureau)\b"
+    s = _re.sub(pub_pat, ". ", s, flags=_re.IGNORECASE)
+    s = _re.sub(r"\.{2,}", ".", s)
+    s = _re.sub(r"\s+\.", ".", s)
+    # Deduplicate repeated sentence chunks (case-insensitive)
+    parts = [seg.strip() for seg in _re.split(r"(?<=[.?!])\s+", s) if seg.strip()]
+    seen_low = set()
+    uniq_parts = []
+    for seg in parts:
+        key = _re.sub(r"[^a-z0-9]+", " ", seg.lower()).strip()
+        if len(key) < 8 or key in seen_low:
+            continue
+        seen_low.add(key)
+        uniq_parts.append(seg)
+    s = " ".join(uniq_parts).strip()
+    if s.endswith("..."):
+        s = s[:-3].rstrip(" ,;:-") + "."
     if len(s) <= max_chars:
         return s
     cut = s[:max_chars]
     last_sent = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
-    if last_sent >= int(max_chars * 0.5):
+    if last_sent >= int(max_chars * 0.45):
         return cut[: last_sent + 1].strip()
     last_space = cut.rfind(" ")
     if last_space > 0:
