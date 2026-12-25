@@ -141,5 +141,4 @@ def fetch_stock_video_clips(
             _stale.unlink()
         except OSError:
             pass
-    saved = [c for c in saved if not str(c).lower().endswith('.webm')]
-    return clips
+    return [c for c in (clips) if not str(c).lower().endswith('.webm')]
