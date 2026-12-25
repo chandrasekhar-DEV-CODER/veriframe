@@ -697,11 +697,12 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
                         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     )
                 else:
-                    bg_img = (
+                    _raw_bg = (
                         manifest.pick_next(candidate_imgs, total_cuts, is_video=False, cooldown=2)
-                        if len(candidate_imgs) > 4 else candidate_imgs[(img_cursor + c_idx) % len(candidate_imgs)]
+                        if len(candidate_imgs) > 4 else (candidate_imgs[(img_cursor + c_idx) % len(candidate_imgs)] if candidate_imgs else None)
                     )
                     img_cursor += 1
+                    bg_img = str(_raw_bg) if (_raw_bg and Path(str(_raw_bg)).is_file() and Path(str(_raw_bg)).stat().st_size > 0) else None
                     frames = max(24, int(round(sub_dur * 24)))
                     if (total_cuts % 2) == 1:
                         zp = (
@@ -719,19 +720,35 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
                         "[bg][hud]overlay=0:0:format=auto,format=yuv420p[outv]"
                     )
                     in_args = ["-i", str(bg_img)] if bg_img else ["-f", "lavfi", "-i", "color=c=0x0b1220:s=1280x720:r=24"]
-                    subprocess.run(
-                        [
-                            "ffmpeg", "-y",
-                            "-loop", "1", *in_args,
-                            "-i", str(overlay_png),
-                            "-filter_complex", fc,
-                            "-map", "[outv]",
-                            "-t", f"{sub_dur:.3f}",
-                            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                            str(sub_mp4),
-                        ],
-                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    )
+                    try:
+                        subprocess.run(
+                            [
+                                "ffmpeg", "-y",
+                                "-loop", "1", *in_args,
+                                "-i", str(overlay_png),
+                                "-filter_complex", fc,
+                                "-map", "[outv]",
+                                "-t", f"{sub_dur:.3f}",
+                                "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                                str(sub_mp4),
+                            ],
+                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        )
+                    except subprocess.CalledProcessError:
+                        fallback_in = ["-f", "lavfi", "-i", "color=c=0x0b1220:s=1280x720:r=24"]
+                        subprocess.run(
+                            [
+                                "ffmpeg", "-y",
+                                "-loop", "1", *fallback_in,
+                                "-i", str(overlay_png),
+                                "-filter_complex", fc,
+                                "-map", "[outv]",
+                                "-t", f"{sub_dur:.3f}",
+                                "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                                str(sub_mp4),
+                            ],
+                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        )
                 sub_clips.append(sub_mp4)
 
             sub_list = beats_dir / f"beat_{idx:02d}_concat.txt"
