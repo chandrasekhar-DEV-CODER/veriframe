@@ -45,3 +45,21 @@ def test_missing_key_graceful_fallback(monkeypatch):
     assert cfg["video_backend"] == "stock_ken_burns"
     assert cfg["tts_backend"] == "edge-tts"
     assert len(cfg["fallbacks"]) == 4
+
+def test_pipeline_modules_accept_engine_overrides():
+    import inspect
+    from veriframe.media.vision_filter import verify_image_relevance
+    from veriframe.pipeline.deep_scriptwriter import write_deep_documentary_script
+    from veriframe.pipeline.parallel_orchestrator import render_upgraded_briefing_mp4
+
+    assert "engine_overrides" in inspect.signature(verify_image_relevance).parameters
+    assert "engine_overrides" in inspect.signature(write_deep_documentary_script).parameters
+    assert "engine_overrides" in inspect.signature(render_upgraded_briefing_mp4).parameters
+
+    res = write_deep_documentary_script(
+        {"topic": "Test Topic", "summary": "", "key_facts": [], "articles": []},
+        run_nonce="override-check",
+        engine_overrides={"llm": "ollama", "tts": "edge_te"},
+    )
+    assert res.get("engine_used", {}).get("llm_backend") == "ollama"
+    assert res.get("engine_used", {}).get("tts_voice") == "te-IN-ShrutiNeural"

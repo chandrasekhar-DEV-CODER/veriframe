@@ -17,7 +17,7 @@ def _sanitize_spoken(text: str) -> str:
     return cleaned.strip(" ,;")
 
 
-def write_deep_documentary_script(dossier: dict, out_path: str | Path | None = None, run_nonce: str | None = None) -> dict:
+def write_deep_documentary_script(dossier: dict, out_path: str | Path | None = None, run_nonce: str | None = None, engine_overrides: dict | None = None) -> dict:
     """
     Generate an in-depth 4-beat investigative documentary script (VR Raja / explainer depth)
     directly from research_dossier.json, with zero spoken source leaks.
@@ -112,6 +112,10 @@ RESEARCH DOSSIER:
         for _k in ("beats", "script_beats"):
             if isinstance(payload.get(_k), list):
                 payload[_k] = _ensure_non_empty_beats(payload[_k], _t)
+    from veriframe.config.providers import resolve_engine_overrides
+    _resolved_engine = resolve_engine_overrides(engine_overrides)
+    if isinstance(payload, dict):
+        payload.setdefault('engine_used', _resolved_engine)
     return payload
 
 def _ensure_non_empty_beats(beats: list[dict], topic: str) -> list[dict]:

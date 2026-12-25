@@ -1,3 +1,4 @@
+from veriframe.config.providers import resolve_engine_overrides
 import json
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -279,6 +280,11 @@ def _collect_presenter_clips(run_dir: str | Path) -> list[Path]:
     if presenter_dir.is_dir():
         for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm"):
             found.extend(presenter_dir.glob(ext))
+    _resolved_engine = resolve_engine_overrides(engine_overrides)
+    if language == 'en' and _resolved_engine.get('tts_voice'):
+        _override_voice = _resolved_engine['tts_voice']
+    else:
+        _override_voice = None
     run_path = Path(run_dir)
     if run_path.exists():
         for ext in ("presenter*.mp4", "presenter*.mov"):
@@ -381,15 +387,14 @@ def _probe_media_seconds(media_path: Path) -> float:
         return 0.0
 
 
-def render_upgraded_briefing_mp4(
-    run_dir: str = "runs/e2e_upgraded_quantum_valley",
+def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valley",
     language: str = "en",
     cut_duration_sec: float = 3.0,
     show_brand: bool = False,
     show_beat_tag: bool = False,
     show_lower_third: bool = False,
     use_veo: bool | None = None,
-) -> dict:
+    engine_overrides: dict | None = None,) -> dict:
     """
     Render video_dealing.json into 1280x720 MP4 + SRT using:
     - Real motion video clips (media/presenter/ first, then broll_video/ Wikimedia/Pexels clips)

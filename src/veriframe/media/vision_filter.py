@@ -20,9 +20,12 @@ _BAD_TOKENS = (
 )
 
 
-def verify_image_relevance(image_path: str | Path, topic: str) -> dict:
+def verify_image_relevance(image_path: str | Path, topic: str, engine_overrides: dict | None = None) -> dict:
     """Strict visual relevance gate using Gemini Vision when keyed, else local heuristic."""
+    from veriframe.config.providers import resolve_engine_overrides
+    resolved = resolve_engine_overrides(engine_overrides)
     routing = detect_providers()
+    use_gemini_vision = (resolved.get('vision_backend') == 'gemini')
     p = Path(image_path)
     if not p.exists() or p.stat().st_size < 15000:
         return {"accepted": False, "mode": routing.vision_backend, "reason": "missing_or_too_small"}
