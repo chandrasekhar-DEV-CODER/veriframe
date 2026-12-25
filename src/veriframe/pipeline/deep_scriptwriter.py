@@ -201,6 +201,22 @@ def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verificatio
     return out[:8]
 
 
+
+def _refine_beats_local_first(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 25.0) -> tuple[list[dict], str, list[str]]:
+    """Try local open-source Ollama model first; if insufficient/timed-out, use Gemini API if configured."""
+    import os as _os
+    fallbacks: list[str] = []
+    refined, used_oll = _refine_beats_with_ollama(topic, beats, model, claims_summary, timeout_sec=timeout_sec)
+    if refined and not used_oll:
+        return refined, "ollama_local", fallbacks
+    fallbacks.append("local_model_insufficient_or_slow")
+    api_key = (_os.environ.get("GEMINI_API_KEY") or "").strip()
+    if api_key:
+        gem_beats = _refine_beats_with_gemini(topic, beats, api_key)
+        if gem_beats:
+            return gem_beats, "gemini_api", fallbacks
+    return refined or beats, "ollama_local", fallbacks
+
 def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 90.0) -> tuple[list[dict], bool]:
     """Refine dynamically scaled beats in 2-beat batches using Ollama JSON mode. Returns (beats, used_ollama)."""
     try:
