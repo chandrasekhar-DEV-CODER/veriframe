@@ -106,7 +106,7 @@ def test_plan_beat_visual_queries_attaches_queries_per_beat():
     }
     res = write_deep_documentary_script(dossier, run_nonce="visual-q-check")
     beats = res.get("beats") or []
-    assert len(beats) == 4
+    assert 3 <= len(beats) <= 8
     assert all(isinstance(b.get("visual_queries"), list) and len(b["visual_queries"]) >= 1 for b in beats)
 
 def test_verify_dossier_claims_flags_timeline_and_numeric_variations():

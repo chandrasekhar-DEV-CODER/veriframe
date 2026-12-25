@@ -1,3 +1,4 @@
+import os
 import json
 import re
 from pathlib import Path
@@ -18,26 +19,99 @@ def _sanitize_spoken(text: str) -> str:
 
 
 
-def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 45.0) -> tuple[list[dict], bool]:
-    """Use local Ollama model to tighten beat narration while preserving structure. Returns (beats, used_ollama)."""
+
+def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verification: dict, source_count: int) -> list[dict]:
+    """Scale beat count (3 to 8) dynamically from story complexity, risks, and source density."""
+    verified = claim_verification.get("verified_claims") or []
+    disputed = claim_verification.get("disputed_or_unconfirmed") or []
+    contras = claim_verification.get("contradictions_and_timelines") or []
+
+    # Importance score drives target beat count (never capped at 4)
+    score = 0
+    if source_count >= 10:
+        score += 1
+    if source_count >= 18:
+        score += 1
+    if len(disputed) >= 1:
+        score += 1
+    if len(disputed) >= 3:
+        score += 1
+    if len(contras) >= 1:
+        score += 1
+    if len(verified) >= 6:
+        score += 1
+
+    # Map score -> 3..8 beats
+    by_tag = {str(b.get("tag", "")).upper(): dict(b) for b in base_beats if isinstance(b, dict)}
+    hook = by_tag.get("HOOK") or (dict(base_beats[0]) if base_beats else {"tag": "HOOK", "spoken": f"Breaking development on {topic}."})
+    reveal = by_tag.get("REVEAL") or (dict(base_beats[1]) if len(base_beats) > 1 else {"tag": "REVEAL", "spoken": f"Verified reporting outlines the core shifts around {topic}."})
+    reality = by_tag.get("REALITY_CHECK") or (dict(base_beats[2]) if len(base_beats) > 2 else {"tag": "REALITY_CHECK", "spoken": f"Execution risks and bottlenecks remain key hurdles for {topic}."})
+    outro = by_tag.get("OUTRO") or (dict(base_beats[-1]) if base_beats else {"tag": "OUTRO", "spoken": f"What happens next on {topic} will determine real-world impact."})
+
+    # Lightweight story: 3 beats (skip filler)
+    if source_count <= 4 and score == 0:
+        return [hook, reveal, outro]
+
+    out: list[dict] = [hook, reveal]
+
+    # Add EVIDENCE beat if we have strong verified cross-source claims
+    if len(verified) >= 4:
+        top_ev = " ".join(str(c.get("claim", "")).strip() for c in verified[:2] if isinstance(c, dict))
+        out.append({
+            "tag": "EVIDENCE",
+            "spoken": f"Multiple sources corroborate key developments here: {top_ev[:260]}",
+        })
+
+    # Add TIMELINE_AND_NUMBERS beat if contradictions/timelines/numeric spans exist
+    if contras:
+        notes = " ".join(str(c.get("note", "")).strip() for c in contras[:2] if isinstance(c, dict))
+        out.append({
+            "tag": "TIMELINE_CHECK",
+            "spoken": f"Cross-checking dates and figures across reports reveals important context: {notes[:240]}",
+        })
+
+    out.append(reality)
+
+    # Add RISK_DEEP_DIVE beat when multiple disputed/bottleneck items exist
+    if len(disputed) >= 2:
+        risk_txt = " ".join(str(d.get("claim", "")).strip() for d in disputed[:2] if isinstance(d, dict))
+        out.append({
+            "tag": "RISK_DEEP_DIVE",
+            "spoken": f"Beyond headline announcements, analysts flag specific bottlenecks: {risk_txt[:260]}",
+        })
+
+    # Add IMPACT beat for high-density stories
+    if source_count >= 12 or score >= 4:
+        out.append({
+            "tag": "STAKEHOLDER_IMPACT",
+            "spoken": f"With {source_count} sources tracking {topic}, policy execution, capital allocation, and downstream stakeholders face direct consequences over the coming quarters.",
+        })
+
+    out.append(outro)
+    return out[:8]
+
+
+def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_summary: str, timeout_sec: float = 60.0) -> tuple[list[dict], bool]:
+    """Use local Ollama model to tighten all dynamically scaled beats. Returns (beats, used_ollama)."""
     try:
         import urllib.request
         base_url = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
         if base_url.endswith("/v1"):
             base_url = base_url[:-3]
+        tags_vec = [str(b.get("tag") or f"BEAT_{i+1}").upper() for i, b in enumerate(beats)]
+        num_predict = min(1400, max(512, len(beats) * 180))
         prompt = (
-            f"You are an investigative news script editor for topic: {topic}.\n"
-            f"Key facts/claims: {claims_summary[:800]}\n"
-            "Return ONLY a valid JSON list of 4 objects with keys 'tag' and 'spoken' "
-            "(tags: HOOK, REVEAL, REALITY_CHECK, OUTRO). Keep each 'spoken' concise, factual, "
-            "and suitable for a 2-minute spoken briefing.\n"
-            f"Draft beats: {json.dumps([{'tag': b.get('tag'), 'spoken': b.get('spoken', '')[:280]} for b in beats[:4]], ensure_ascii=False)}"
+            f"Topic: {topic}\n"
+            f"Facts: {claims_summary[:600]}\n"
+            f"Rewrite each of these {len(beats)} beats concisely for a news briefing and return ONLY a JSON array "
+            f"with objects containing 'tag' and 'spoken' for tags {tags_vec}:\n"
+            f"{json.dumps([{'tag': b.get('tag'), 'spoken': b.get('spoken', '')[:180]} for b in beats], ensure_ascii=False)}"
         )
         req_body = json.dumps({
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
-            "options": {"temperature": 0.25, "num_predict": 900},
+            "options": {"temperature": 0.2, "num_predict": num_predict},
         }).encode("utf-8")
         req = urllib.request.Request(
             f"{base_url}/api/chat",
@@ -193,6 +267,7 @@ RESEARCH DOSSIER:
             _resolved_engine["llm_model"] = _ov_model
             if _used_oll:
                 _resolved_engine["llm_backend"] = "ollama"
+                _resolved_engine["is_zero_cost"] = True
             else:
                 _fb = list(_resolved_engine.get("fallbacks") or [])
                 if "ollama_timeout_or_parse_fallback" not in _fb:
@@ -201,6 +276,17 @@ RESEARCH DOSSIER:
         payload['engine_used'] = _resolved_engine
         if not payload.get('claim_verification'):
             payload['claim_verification'] = verify_dossier_claims(dossier, engine_overrides=engine_overrides)
+        _cv = payload.get('claim_verification') or {}
+        _src_cnt = int(_cv.get('source_count') or len((dossier or {}).get('sources') or []))
+        if isinstance(payload.get('beats'), list):
+            _dyn = _compute_dynamic_beats(_t, payload['beats'], _cv, _src_cnt)
+            _dyn = plan_beat_visual_queries(_t, _dyn, engine_overrides=engine_overrides)
+            for _idx, _b in enumerate(_dyn):
+                if isinstance(_b, dict) and not _b.get('visual_queries'):
+                    _tag = str(_b.get('tag') or f'BEAT_{_idx+1}')
+                    _b['visual_queries'] = [f"{_t} {_tag.lower().replace('_', ' ')} documentary footage", f"{_t} news report"]
+            payload['beats'] = _dyn
+            payload['beat_count_reason'] = f"dynamic_importance_scaled(sources={_src_cnt}, beats={len(_dyn)})"
         _b = _resolved_engine.get('llm_backend')
         _m = _resolved_engine.get('llm_model')
         if _b in ('omniroute', 'ollama'):

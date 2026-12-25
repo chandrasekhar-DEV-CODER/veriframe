@@ -115,7 +115,8 @@ def resolve_engine_overrides(overrides: dict | None = None) -> dict:
     routing = detect_providers()
     omni = get_omniroute_config()
 
-    llm_choice = str(raw.get("llm") or "auto").strip().lower()
+    llm_choice = str(raw.get("llm") or raw.get("llm_backend") or "auto").strip().lower()
+    requested_model = str(raw.get("llm_model") or raw.get("model") or "").strip()
     vision_choice = str(raw.get("vision") or "local").strip().lower()
     video_choice = str(raw.get("video") or "stock").strip().lower()
     tts_choice = str(raw.get("tts") or "edge_en").strip().lower()
@@ -131,7 +132,7 @@ def resolve_engine_overrides(overrides: dict | None = None) -> dict:
             fallbacks.append("llm:gemini->auto (missing GEMINI_API_KEY)")
     elif llm_choice == "ollama":
         llm_backend = "ollama"
-        llm_model = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+        llm_model = requested_model or os.getenv("OLLAMA_MODEL", "qwen2.5:3b-instruct")
     elif llm_choice in ("omniroute_free", "omniroute_cheap"):
         if omni.get("enabled"):
             llm_backend = "omniroute"
