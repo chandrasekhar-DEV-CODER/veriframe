@@ -231,14 +231,17 @@ def _fetch_live_broll_for_script(script: dict[str, Any], broll_dir: Path, max_pe
     if valid_imgs:
         return len(valid_imgs)
 
-    for src_dir in (Path("runs/upgraded_briefing/output/broll"), Path("runs/test_dholera_semiconductor/broll")):
-        if src_dir.exists():
-            for img_p in sorted(src_dir.iterdir()):
-                if img_p.is_file() and img_p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
-                    dst_p = broll_dir / img_p.name
-                    if not dst_p.exists():
-                        dst_p.write_bytes(img_p.read_bytes())
-                        fetched += 1
+    # Removed hardcoded stale fallback copy from old IBM Quantum / semiconductor runs.
+    # Strictly fetch fresh topic-matched images into this run's isolated broll_dir.
+    if len(valid_imgs) < 4:
+        try:
+            from veriframe.media.image_fetcher import fetch_topic_images
+            _topic = str(script.get('topic') or script.get('title') or '').strip()
+            if _topic:
+                fetch_topic_images(topic=_topic, dest_dir=broll_dir, max_images=12)
+                valid_imgs = _filter_broll_quality(broll_dir)
+        except Exception:
+            pass
     return fetched
 
 
