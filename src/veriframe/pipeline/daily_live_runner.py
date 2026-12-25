@@ -16,6 +16,7 @@ from veriframe.state.models import ClaimNode, SourceDoc
 from veriframe.storage.graph_store import NetworkXGraphStore
 from veriframe.storage.vector_store import VerifiedClaimVectorStore
 from veriframe.pipeline.deep_scriptwriter import write_deep_documentary_script
+from veriframe.pipeline import render_upgraded_briefing_mp4
 
 
 _STOPWORDS = {
@@ -150,6 +151,7 @@ def run_daily_live_briefing(
     max_pages: int = 24,
     max_hops: int = 2,
     auto_download_llm: bool = False,
+    render_mp4: bool = False,
 ) -> dict[str, Any]:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     out_root = Path(run_dir or f"runs/live_{stamp}")
@@ -213,6 +215,25 @@ def run_daily_live_briefing(
         run_nonce=f"live-{stamp}",
     )
 
+    render_info: dict[str, Any] | None = None
+    if render_mp4:
+        broll_dir = out_dir / "broll"
+        broll_dir.mkdir(parents=True, exist_ok=True)
+        for src_dir in (Path("runs/upgraded_briefing/output/broll"), Path("runs/test_dholera_semiconductor/broll")):
+            if src_dir.exists():
+                for img_p in sorted(src_dir.iterdir()):
+                    if img_p.is_file() and img_p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+                        dst_p = broll_dir / img_p.name
+                        if not dst_p.exists():
+                            dst_p.write_bytes(img_p.read_bytes())
+        render_info = render_upgraded_briefing_mp4(
+            run_dir=str(out_root),
+            language=language,
+            show_brand=False,
+            show_beat_tag=False,
+            show_lower_third=False,
+        )
+
     return {
         "run_dir": str(out_root),
         "device_tier": device.tier,
@@ -221,4 +242,5 @@ def run_daily_live_briefing(
         "articles_crawled": len(articles),
         "hybrid_stats": hybrid_stats,
         "beats_generated": len(script.get("beats", [])),
+        "render": render_info,
     }
