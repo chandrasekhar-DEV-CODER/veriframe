@@ -38,6 +38,49 @@ def _filter_on_topic_claims(topic: str, claims: list[dict]) -> list[dict]:
     return kept if kept else claims
 
 
+
+def _refine_beats_with_gemini(topic: str, beats: list[dict], api_key: str, model: str = "gemini-2.5-flash") -> list[dict] | None:
+    """Fast cloud rewrite using Gemini API (JSON mode) for VR Raja storytelling; returns None on error."""
+    import json as _json
+    import urllib.request as _req
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    draft_json = _json.dumps(
+        [{"tag": b.get("tag", "BEAT"), "spoken": _clean_spoken_text(b.get("spoken", ""), 420)} for b in beats],
+        ensure_ascii=False,
+    )
+    prompt = (
+        f"You are an energetic, gripping Indian tech-and-geopolitics YouTube storyteller (style: VR Raja). "
+        f"Topic: {topic}. Rewrite these {len(beats)} sequential beats into ONE cohesive, dramatic story arc "
+        f"with a punchy curiosity hook, clear cause-and-effect, and zero repetition across beats. "
+        f"NEVER mention website names, URLs, domains (like .com), 'Press Information Bureau', 'Wajiram', "
+        f"'sources', 'tracked reports', or 'cross-source reporting'. "
+        f"Return STRICT JSON array of objects with exact keys 'tag' and 'spoken'.\n\nDraft beats:\n{draft_json}"
+    )
+    payload = _json.dumps({
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.75,
+        },
+    }).encode("utf-8")
+    request = _req.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with _req.urlopen(request, timeout=30.0) as resp:
+            data = _json.loads(resp.read().decode("utf-8"))
+        text_out = data["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = _json.loads(text_out)
+        if isinstance(parsed, list) and len(parsed) == len(beats):
+            out = []
+            for orig, new in zip(beats, parsed):
+                sp = _clean_spoken_text(str(new.get("spoken") or orig.get("spoken") or ""), 380)
+                out.append({**orig, "tag": str(orig.get("tag") or new.get("tag") or "BEAT"), "spoken": sp})
+            return out
+    except Exception:
+        return None
+    return None
+
+
 def _clean_spoken_text(text: str, max_chars: int = 320) -> str:
     """Strip URLs, domains, publisher names, and meta-boilerplate so narration never sounds scraped."""
     import re as _re
