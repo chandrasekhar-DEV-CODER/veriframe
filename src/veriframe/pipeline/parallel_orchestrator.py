@@ -720,12 +720,16 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
                         "[1:v]scale=1280:720,format=rgba[hud];"
                         "[bg][hud]overlay=0:0:format=auto,format=yuv420p[outv]"
                     )
-                    in_args = ["-i", str(bg_img)] if bg_img else ["-f", "lavfi", "-i", "color=c=0x0b1220:s=1280x720:r=24"]
+                    bg_input_args = (
+                        ["-loop", "1", "-i", str(bg_img)]
+                        if bg_img
+                        else ["-f", "lavfi", "-i", f"color=c=0x0b1220:s=1280x720:r=24:d={max(1.0, sub_dur + 1.0):.3f}"]
+                    )
                     try:
                         subprocess.run(
                             [
                                 "ffmpeg", "-y",
-                                "-loop", "1", *in_args,
+                                *bg_input_args,
                                 "-i", str(overlay_png),
                                 "-filter_complex", fc,
                                 "-map", "[outv]",
@@ -736,13 +740,18 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
                             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                         )
                     except subprocess.CalledProcessError:
-                        fallback_in = ["-f", "lavfi", "-i", "color=c=0x0b1220:s=1280x720:r=24"]
+                        static_bg_args = ["-f", "lavfi", "-i", f"color=c=0x0b1220:s=1280x720:r=24:d={max(1.0, sub_dur + 1.0):.3f}"]
+                        static_fc = (
+                            "[0:v]scale=1280:720,setsar=1[bg];"
+                            "[1:v]scale=1280:720,format=rgba[hud];"
+                            "[bg][hud]overlay=0:0:format=auto,format=yuv420p[outv]"
+                        )
                         subprocess.run(
                             [
                                 "ffmpeg", "-y",
-                                "-loop", "1", *fallback_in,
+                                *static_bg_args,
                                 "-i", str(overlay_png),
-                                "-filter_complex", fc,
+                                "-filter_complex", static_fc,
                                 "-map", "[outv]",
                                 "-t", f"{sub_dur:.3f}",
                                 "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
