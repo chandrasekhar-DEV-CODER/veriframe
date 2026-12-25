@@ -694,6 +694,10 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
 
                 if chosen_video is not None:
                     motion_cuts_used += 1
+                    try:
+                        manifest._record(Path(str(chosen_video)), total_cuts, is_video=True)
+                    except Exception:
+                        pass
                     fc = (
                         "[0:v]scale=1280:720:force_original_aspect_ratio=increase,"
                         "crop=1280:720,fps=24,setsar=1[bg];"
@@ -721,6 +725,11 @@ def render_upgraded_briefing_mp4(run_dir: str = "runs/e2e_upgraded_quantum_valle
                         manifest.pick_next(_active_pool, total_cuts, is_video=False, cooldown=2)
                         if len(_active_pool) > 4 else (_active_pool[(img_cursor + c_idx) % len(_active_pool)] if _active_pool else None)
                     )
+                    if _raw_bg is not None and len(_active_pool) <= 4:
+                        try:
+                            manifest._record(Path(str(_raw_bg)), total_cuts, is_video=False)
+                        except Exception:
+                            pass
                     img_cursor += 1
                     bg_img = str(_raw_bg) if (_raw_bg and Path(str(_raw_bg)).is_file() and Path(str(_raw_bg)).stat().st_size > 0) else None
                     frames = max(24, int(round(sub_dur * 24)))
