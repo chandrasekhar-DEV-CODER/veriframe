@@ -39,7 +39,7 @@ def _filter_on_topic_claims(topic: str, claims: list[dict]) -> list[dict]:
 
 
 
-def _refine_beats_with_gemini(topic: str, beats: list[dict], api_key: str, model: str = "gemini-2.5-flash") -> list[dict] | None:
+def _refine_beats_with_gemini(topic: str, beats: list[dict], api_key: str, model: str = "gemini-3.5-flash-lite") -> list[dict] | None:
     """Fast cloud rewrite using Gemini API (JSON mode) for VR Raja storytelling; returns None on error."""
     import json as _json
     import urllib.request as _req
