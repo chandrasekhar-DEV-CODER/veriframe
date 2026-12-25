@@ -39,14 +39,31 @@ def _filter_on_topic_claims(topic: str, claims: list[dict]) -> list[dict]:
 
 
 def _clean_spoken_text(text: str, max_chars: int = 320) -> str:
-    """Strip RSS publisher tags (with or without hyphen), dedupe repeated phrases, and trim cleanly."""
+    """Strip URLs, domains, publisher names, and meta-boilerplate so narration never sounds scraped."""
     import re as _re
     s = " ".join(str(text or "").split())
-    pub_pat = r"(?:\s*[-–—]\s*|\s+)(?:Action Forex|NDTV Profit|Reuters|Bloomberg|CNBC|Economic Times|The Hindu|Livemint|PIB|Press Information Bureau)\b"
-    s = _re.sub(pub_pat, ". ", s, flags=_re.IGNORECASE)
-    s = _re.sub(r"\.{2,}", ".", s)
-    s = _re.sub(r"\s+\.", ".", s)
-    # Deduplicate repeated sentence chunks (case-insensitive)
+    # Strip raw URLs and bare domain names (e.g. electronics.economictimes.indiatimes.com)
+    s = _re.sub(r"https?://\S+", " ", s, flags=_re.IGNORECASE)
+    s = _re.sub(r"\b(?:[a-z0-9-]+\.)+(?:com|in|org|net|gov|io|co)\b", " ", s, flags=_re.IGNORECASE)
+    # Strip publisher / coaching / portal tags
+    pub_pat = (
+        r"(?:\s*[-–—|:]\s*|\s+)(?:Action Forex|NDTV Profit|Reuters|Bloomberg|CNBC|"
+        r"Economic Times|The Hindu|Livemint|PIB|Press Information Bureau|Press info:?|"
+        r"Vajiram and Ravi|Times of India|Moneycontrol|Business Standard)\b"
+    )
+    s = _re.sub(pub_pat, " ", s, flags=_re.IGNORECASE)
+    # Strip robotic meta-prefixes
+    s = _re.sub(
+        r"\b(?:Cross[- ]source reporting confirms:?|Looking across the timeline and reported numbers,?|"
+        r"Across \d+ tracked reports on[^,.]*[,.]|Multiple sources corroborate key developments here:?|"
+        r"different reports highlight slightly different metrics,? so exact scope matters\.?)\s*",
+        "",
+        s,
+        flags=_re.IGNORECASE,
+    )
+    s = _re.sub(r"\s{2,}", " ", s)
+    s = _re.sub(r"\.{2,}", ".", s).strip(" ,;:-")
+    # Deduplicate repeated sentences
     parts = [seg.strip() for seg in _re.split(r"(?<=[.?!])\s+", s) if seg.strip()]
     seen_low = set()
     uniq_parts = []
@@ -69,7 +86,6 @@ def _clean_spoken_text(text: str, max_chars: int = 320) -> str:
     if last_space > 0:
         cut = cut[:last_space].rstrip(" ,;:-")
     return cut + ("." if cut and cut[-1] not in ".?!" else "")
-
 
 def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verification: dict, source_count: int) -> list[dict]:
     """Scale beat count (3 to 8) dynamically from story complexity, risks, and source density."""
@@ -110,7 +126,7 @@ def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verificatio
         top_ev = " ".join(_clean_spoken_text(c.get("claim", ""), 160) for c in verified[:2] if isinstance(c, dict))
         out.append({
             "tag": "EVIDENCE",
-            "spoken": f"Cross-source reporting confirms: {top_ev}",
+            "spoken": f"And here is where the story actually turns interesting. {top_ev}",
         })
 
     # Add TIMELINE_AND_NUMBERS beat if contradictions/timelines/numeric spans exist
@@ -135,7 +151,7 @@ def _compute_dynamic_beats(topic: str, base_beats: list[dict], claim_verificatio
     if source_count >= 12 or score >= 4:
         out.append({
             "tag": "STAKEHOLDER_IMPACT",
-            "spoken": f"Across {source_count} tracked reports on {_clean_spoken_text(topic, 90)}, market participants and decision-makers are watching near-term data releases and policy signals closely.",
+            "spoken": f"So why does this matter to you right now? Because whoever controls this shift over the next two years controls the jobs, prices, and power behind it.",
         })
 
     out.append(outro)
@@ -163,7 +179,7 @@ def _refine_beats_with_ollama(topic: str, beats: list[dict], model: str, claims_
             prompt = (
                 f"Topic: {topic}\n"
                 f"Facts: {claims_summary[:280]}\n"
-                "Rewrite each beat's 'spoken' text as complete, natural broadcast sentences (no publisher suffixes, no mid-word cuts). "
+                "You are an energetic, gripping Indian tech-and-geopolitics YouTube storyteller (style: VR Raja). Rewrite each beat's 'spoken' text as natural, conversational storytelling with curiosity, tension, and stakes. NEVER mention website names, URLs, domains, 'sources', 'tracked reports', or 'cross-source reporting'. Do NOT repeat the same fact across beats. Use punchy, human sentences. "
                 'Return JSON object: {"beats": [{"tag": "...", "spoken": "..."}]}.\n'
                 f"Input: {json.dumps(draft_payload, ensure_ascii=False)}"
             )
