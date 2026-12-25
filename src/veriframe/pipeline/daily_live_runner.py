@@ -144,6 +144,69 @@ def build_hybrid_graph_rag(
     return graph_store, vector_store, stats
 
 
+
+def _fetch_live_broll_for_script(script: dict[str, Any], broll_dir: Path, max_per_beat: int = 3) -> int:
+    """Fetch live b-roll assets per beat using each beat's visual_queries, falling back cleanly."""
+    broll_dir.mkdir(parents=True, exist_ok=True)
+    fetched = 0
+    beats = script.get("beats") or script.get("script_beats") or []
+    queries: list[str] = []
+    for b in beats:
+        if isinstance(b, dict):
+            for q in (b.get("visual_queries") or []):
+                qs = str(q).strip()
+                if qs and qs not in queries:
+                    queries.append(qs)
+
+    fetch_fn = None
+    for mod_name, fn_name in (
+        ("veriframe.media.image_fetcher", "fetch_images_for_query"),
+        ("veriframe.media.image_fetcher", "fetch_images"),
+        ("veriframe.media.fetcher", "fetch_media"),
+    ):
+        try:
+            mod = __import__(mod_name, fromlist=[fn_name])
+            cand = getattr(mod, fn_name, None)
+            if callable(cand):
+                fetch_fn = cand
+                break
+        except Exception:
+            continue
+
+    if fetch_fn is not None:
+        for q in queries[: max(4, len(beats) * max_per_beat)]:
+            try:
+                res = fetch_fn(q, output_dir=str(broll_dir), limit=max_per_beat)
+                if isinstance(res, list):
+                    fetched += len(res)
+            except TypeError:
+                try:
+                    res = fetch_fn(q)
+                    if isinstance(res, list):
+                        fetched += len(res)
+                except Exception:
+                    continue
+            except Exception:
+                continue
+
+    valid_imgs = [
+        x for x in broll_dir.iterdir()
+        if x.is_file() and x.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} and x.stat().st_size > 1024
+    ]
+    if valid_imgs:
+        return len(valid_imgs)
+
+    for src_dir in (Path("runs/upgraded_briefing/output/broll"), Path("runs/test_dholera_semiconductor/broll")):
+        if src_dir.exists():
+            for img_p in sorted(src_dir.iterdir()):
+                if img_p.is_file() and img_p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+                    dst_p = broll_dir / img_p.name
+                    if not dst_p.exists():
+                        dst_p.write_bytes(img_p.read_bytes())
+                        fetched += 1
+    return fetched
+
+
 def run_daily_live_briefing(
     topic: str,
     run_dir: str | None = None,
@@ -219,13 +282,7 @@ def run_daily_live_briefing(
     if render_mp4:
         broll_dir = out_dir / "broll"
         broll_dir.mkdir(parents=True, exist_ok=True)
-        for src_dir in (Path("runs/upgraded_briefing/output/broll"), Path("runs/test_dholera_semiconductor/broll")):
-            if src_dir.exists():
-                for img_p in sorted(src_dir.iterdir()):
-                    if img_p.is_file() and img_p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
-                        dst_p = broll_dir / img_p.name
-                        if not dst_p.exists():
-                            dst_p.write_bytes(img_p.read_bytes())
+        _fetch_live_broll_for_script(script, broll_dir, max_per_beat=3)
         render_info = render_upgraded_briefing_mp4(
             run_dir=str(out_root),
             language=language,
