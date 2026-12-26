@@ -4,3 +4,8 @@ __pycache__/
 *.py[cod]
 .venv/
 .env
+server/.env
+server/node_modules/
+client/node_modules/
+client/dist/
+

@@ -265,12 +265,23 @@ def run_daily_live_briefing(
     llm_status = ensure_ollama_model(device.llm_model, auto_download=auto_download_llm)
     feeds = select_feeds_for_request(topic, language=language, include_global=True, max_feeds=12)
 
+    t_crawl = time.perf_counter()
     articles = recursive_live_crawl(topic, max_pages=max_pages, max_hops=max_hops)
+    crawl_sec = round(time.perf_counter() - t_crawl, 2)
     _, _, hybrid_stats = build_hybrid_graph_rag(
         topic=topic,
         articles=articles,
         snapshot_path=out_dir / "knowledge_graph.json",
     )
+    try:
+        import json as _json
+        _kg_path = out_dir / "knowledge_graph.json"
+        if _kg_path.exists() and "_ensure_kg_nodes_and_claims" in globals():
+            _kg_data = _json.loads(_kg_path.read_text(encoding="utf-8", errors="replace"))
+            _kg_data = _ensure_kg_nodes_and_claims(_kg_data)
+            _kg_path.write_text(_json.dumps(_kg_data, indent=2), encoding="utf-8")
+    except Exception:
+        pass
 
     summaries = [str(a.get("summary") or a.get("title") or "").strip() for a in articles if (a.get("summary") or a.get("title"))]
     risk_hits = [s[:220] for s in summaries if re.search(r"(delay|risk|challenge|bottleneck|import|cost|shortage|concern|gap)", s, re.I)][:4]
@@ -368,3 +379,49 @@ def run_daily_live_briefing(
     }
     (out_dir / "run_telemetry.json").write_text(json.dumps(_result_payload, indent=2), encoding="utf-8")
     return _result_payload
+
+
+def _ensure_kg_nodes_and_claims(payload: dict) -> dict:
+    if not isinstance(payload, dict):
+        return payload
+    nodes = list(payload.get("nodes") or [])
+    edges = list(payload.get("edges") or [])
+    sources = list(payload.get("sources") or [])
+    claims = list(payload.get("claims") or [])
+    seen_ids = {str(n.get("id")) for n in nodes if isinstance(n, dict) and n.get("id") is not None}
+    for idx, s in enumerate(sources):
+        nid = f"source_{idx+1}"
+        if nid not in seen_ids:
+            seen_ids.add(nid)
+            nodes.append({"id": nid, "type": "source", "label": str(s.get("title") or s.get("url") or nid)[:120]})
+    for idx, c in enumerate(claims):
+        nid = f"claim_{idx+1}"
+        if nid not in seen_ids:
+            seen_ids.add(nid)
+            nodes.append({"id": nid, "type": "claim", "label": str(c.get("text") or c.get("claim") or c)[:140]})
+    for e in edges:
+        if isinstance(e, dict):
+            for key in ("source", "target", "from", "to"):
+                val = e.get(key)
+                if val and str(val) not in seen_ids:
+                    seen_ids.add(str(val))
+                    nodes.append({"id": str(val), "type": "entity", "label": str(val)[:120]})
+    payload["nodes"] = nodes
+    return payload
+
+
+def cleanup_run_temp_media(run_dir: Path, keep_manifest_and_mp4: bool = True) -> int:
+    """Removes heavy intermediate broll/beats folders while preserving manifests and final MP4."""
+    freed_bytes = 0
+    out_dir = Path(run_dir) / "output"
+    targets = [out_dir / "broll", out_dir / "broll_video", out_dir / "beats"]
+    for t in targets:
+        if t.exists() and t.is_dir():
+            for f in t.rglob("*"):
+                if f.is_file():
+                    try:
+                        freed_bytes += f.stat().st_size
+                    except OSError:
+                        pass
+            shutil.rmtree(t, ignore_errors=True)
+    return freed_bytes
