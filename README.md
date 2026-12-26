@@ -121,3 +121,243 @@ flowchart TB
     REST --> Runner
     Runner -->|stdout/stderr + poll| SSE
     Runner -->|spawns| Crawl --> KG --> Script --> TTS --> FFmpeg --> Disk
+
+
+
+    ```markdown
+## Tech Stack
+
+- **Frontend:** React 18, Vite 6, Tailwind CSS, Fetch API, Server-Sent Events (`EventSource`)
+- **Backend:** Node.js 18+, Express.js, Mongoose, Node `child_process`
+- **Database:** MongoDB (local instance or MongoDB Atlas) with automatic disk fallback
+- **Python Pipeline:** Python 3.10+, Ollama (`qwen2.5:3b-instruct`), Edge TTS (`en-IN-NeerjaNeural`), FFmpeg, `pytest`
+- **Scripts & Git:** Git, GitHub, `scripts/start_workbench.bat`
+
+---
+
+## Prerequisites
+
+Make sure these tools are installed on your machine before setup:
+
+1. **Git**
+2. **Python 3.10+** (with `venv` / `pip`)
+3. **Node.js 18+** & `npm`
+4. **FFmpeg** (available in `PATH` for MP4 rendering and media inspection)
+5. **MongoDB** (local service on `mongodb://127.0.0.1:27017` or a MongoDB Atlas URI; Express falls back to disk scanning if offline)
+6. **Ollama** (optional for API-free local script generation; pull `qwen2.5:3b-instruct`)
+
+---
+
+## Quick Start
+
+### Windows (PowerShell / Command Prompt)
+
+```powershell
+git clone [https://github.com/chandrasekhar-DEV-CODER/veriframe.git](https://github.com/chandrasekhar-DEV-CODER/veriframe.git) && cd veriframe && python -m venv .venv && .\.venv\Scripts\pip install -r requirements.txt && npm --prefix server install && npm --prefix client install && copy server\.env.example server\.env
+```
+
+### Git Bash / Linux / macOS
+
+```bash
+git clone [https://github.com/chandrasekhar-DEV-CODER/veriframe.git](https://github.com/chandrasekhar-DEV-CODER/veriframe.git) && cd veriframe && \
+python -m venv .venv && \
+(source .venv/Scripts/activate 2>/dev/null || source .venv/bin/activate) && \
+pip install -r requirements.txt && \
+npm --prefix server install && \
+npm --prefix client install && \
+cp -n server/.env.example server/.env
+```
+
+### Pull Default Local Model (Optional — Zero-API Mode)
+
+```bash
+ollama pull qwen2.5:3b-instruct
+```
+
+---
+
+## Configuration & Environment Flags
+
+### Backend Environment (`server/.env`)
+
+Created from `server/.env.example`:
+
+```env
+PORT=5050
+MONGO_URI=mongodb://127.0.0.1:27017/veriframe
+```
+
+### Python Pipeline Environment Flags
+
+| Flag | Default | Values | Behavior |
+| :--- | :---: | :---: | :--- |
+| `VERIFRAME_ALLOW_VIDEO_API` | `0` | `0` / `1` | `0` uses `device_local_fallback` (`stock_ken_burns`); `1` allows configured video API routing |
+| `VERIFRAME_ALLOW_VERIFY_API` | `0` | `0` / `1` | `0` uses `local_heuristic_fallback`; `1` allows verification API calls |
+| `VERIFRAME_CLEANUP_TEMP_MEDIA` | `0` | `0` / `1` | `1` deletes intermediate `broll/`, `broll_video/`, and `beats/` after rendering while keeping final MP4, SRT, manifests, and JSON |
+| `PYTHONPATH` | `src` | path | Required when invoking `python -m veriframe.cli_live` from the repo root |
+
+---
+
+## Running the Application
+
+### 1. One-Click Launcher (`scripts/start_workbench.bat`)
+
+```cmd
+scripts\start_workbench.bat
+```
+
+### 2. Start Services Manually in Two Terminals
+
+```bash
+# Terminal 1: Express Control Plane (:5050)
+cd server && npm start
+```
+
+```bash
+# Terminal 2: React + Vite Workbench UI (:5173)
+cd client && npm run dev
+```
+
+- **Workbench UI:** `http://127.0.0.1:5173`
+- **Health Endpoint:** `http://127.0.0.1:5050/api/health`
+
+### 3. Headless Python CLI Execution
+
+```bash
+VERIFRAME_ALLOW_VIDEO_API=0 \
+VERIFRAME_ALLOW_VERIFY_API=0 \
+VERIFRAME_CLEANUP_TEMP_MEDIA=1 \
+PYTHONPATH=src \
+.venv/Scripts/python.exe -m veriframe.cli_live \
+  --topic "India semiconductor manufacturing plants 2026" \
+  --lang en \
+  --max-pages 4 \
+  --max-hops 0 \
+  --render
+```
+
+---
+
+## REST & SSE API Reference
+
+| Method | Route | Purpose |
+| :---: | :--- | :--- |
+| `GET` | `/api/health` | Checks server health and MongoDB connection status |
+| `GET` | `/api/system/capabilities` | Probes hardware tier, VRAM, RAM, CPU cores, and Ollama availability |
+| `GET` | `/api/runs` | Lists runs sorted newest-first (MongoDB with disk fallback) |
+| `POST` | `/api/runs/sync` | Syncs `runs/` directories from disk into MongoDB |
+| `POST` | `/api/runs` | Creates a run record and spawns `veriframe.cli_live` |
+| `GET` | `/api/runs/:runId` | Returns detailed run metadata, manifest, knowledge graph, and telemetry |
+| `GET` | `/api/runs/:runId/stream` | Streams live SSE events (`snapshot`, `log`, `stage`, `artifact`, `done`, plus 15s heartbeats) |
+| `POST` | `/api/runs/:runId/cancel` | Stops an active run process |
+| `GET` | `/api/runs/:runId/assets/:folder/:filename` | Serves generated images and assets from `output/` |
+| `GET` | `/api/runs/:runId/video` | Streams `veriframe_upgraded.mp4` using HTTP 206 byte-range requests |
+| `GET` | `/api/runs/:runId/subtitles` | Serves `veriframe_upgraded.srt` |
+
+---
+
+## Project Structure
+
+```text
+veriframe/
+├── client/
+│   ├── src/
+│   │   ├── api/veriframeApi.js
+│   │   └── components/
+│   │       ├── BriefingComposer.jsx
+│   │       ├── InspectorCanvas.jsx
+│   │       ├── KnowledgeGraphTab.jsx
+│   │       ├── LiveConsole.jsx
+│   │       ├── PipelineStages.jsx
+│   │       ├── RunSidebar.jsx
+│   │       ├── TelemetryTab.jsx
+│   │       └── VisualManifestTab.jsx
+│   └── vite.config.js
+├── server/
+│   ├── src/
+│   │   ├── config/env.js
+│   │   ├── db/mongo.js
+│   │   ├── models/BriefingRun.js
+│   │   ├── routes/
+│   │   │   ├── runs.js
+│   │   │   └── system.js
+│   │   └── services/
+│   │       ├── diskReader.js
+│   │       ├── pipelineRunner.js
+│   │       ├── runStore.js
+│   │       └── systemProbe.js
+│   └── tests/server.test.js
+├── scripts/
+│   └── start_workbench.bat
+├── src/veriframe/
+│   └── pipeline/daily_live_runner.py
+├── tests/
+└── runs/
+```
+
+---
+
+## Testing
+
+```bash
+# Python tests
+PYTHONPATH=src .venv/Scripts/python.exe -m pytest -q \
+  tests/test_verification_router.py \
+  tests/test_open_video_router.py \
+  tests/test_device_and_live_runner.py \
+  tests/test_engine_overrides.py
+
+# Express control plane tests
+npm --prefix server test
+
+# React production bundle check
+npm --prefix client run build
+```
+
+---
+
+## Troubleshooting
+
+- **Port `5050` already in use (`EADDRINUSE`) or Vite moves to `5174`:** Stop any leftover Node/Vite process on ports `5050` or `5173`, then re-run `scripts/start_workbench.bat`.
+- **Run shows `0 images` and `No MP4`:** Confirm `Render MP4` (`--render`) is toggled **ON** in the Briefing Composer; script-only runs stop after script generation.
+- **Video does not play in the UI:** Test `http://127.0.0.1:5050/api/runs/<runId>/video` directly to verify HTTP `206 Partial Content` and check that `veriframe_upgraded.mp4` is encoded with `h264` and `yuv420p`.
+- **`runs/` takes too much disk space:** Enable `VERIFRAME_CLEANUP_TEMP_MEDIA=1` for future runs to clean up intermediate `broll/`, `broll_video/`, and `beats/` folders while keeping final outputs.
+
+---
+
+## Roadmap
+
+Planned improvements for **v2** after the `v1.0.0` release:
+
+- **Scriptwriter Anti-Leak & Distinct Beat Roles:** Clean raw headlines and publisher suffixes before prompting, enforce non-overlapping narrative roles across beats, and filter duplicate phrasing.
+- **Two-Layer Hybrid Crawler:** Combine a curated registry of 300+ trusted sources (by category and credibility tier) with dynamic multi-hop link discovery and richer multi-claim extraction per article.
+- **Beat-Specific Visual Queries & Relevance Filtering:** Generate concrete visual noun-phrase queries per beat, add resolution/aspect-ratio thresholds, and support optional local visual relevance scoring.
+- **UI Temp Media Cleanup Action:** Add a button in the workbench to prune intermediate run media on demand.
+- **Rate-Limit Fast Fallback:** Avoid repeated retries when an external LLM returns HTTP `429`, falling back cleanly to local Ollama.
+
+---
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feat/your-improvement`)
+3. Commit your changes (`git commit -m "feat: add your improvement"`)
+4. Push to your branch (`git push origin feat/your-improvement`)
+5. Open a Pull Request
+
+If you find VeriFrame useful, please consider starring the repository!
+
+## License
+
+Released under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+---
+
+## Git Push Commands
+
+```bash
+cd /d/veriframe && \
+git add README.md && \
+git commit -m "docs: complete v1 README" && \
+git push origin main
+```
